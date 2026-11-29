@@ -27,7 +27,9 @@ public struct MockScriptStep: Sendable {
 /// prompt with the next `replyTurns` script (cycled, retagged with unique message ids and fresh
 /// dates), streamed live to that session's subscribers — enough to hold a real conversation
 /// against scripted content.
-public final class MockBackend: FileBrowsingBackend, GitObservingBackend, Sendable {
+public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkObservingBackend,
+    Sendable
+{
     public let agentType: AgentType
     public let capabilities: BackendCapabilities
 
@@ -62,6 +64,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, Sendab
     private let derivesQuestionsFromTranscript: Bool
     private let commands: [AgentCommand]
     private let git: GitSnapshot?
+    private let workLedger: WorkLedger?
     private let gitPatches: [String: String]
     private let waitSupport: TurnWaitSupport
     private let waitResults: [String: [TurnWaitResult]]
@@ -148,6 +151,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, Sendab
         commands: [AgentCommand] = MockBackend.demoCommands,
         git: GitSnapshot? = nil,
         gitPatches: [String: String] = [:],
+        work: WorkLedger? = nil,
         transcriptPrefix: Int? = nil,
         turnWaitSupport: TurnWaitSupport = .supported,
         turnWaitResults: [String: [TurnWaitResult]] = [:],
@@ -192,6 +196,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, Sendab
         self.commands = commands
         self.git = git
         self.gitPatches = gitPatches
+        self.workLedger = work
         self.waitSupport = turnWaitSupport
         self.waitResults = turnWaitResults
         self.pushReceipt = pushReceipt
@@ -888,6 +893,20 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, Sendab
             hash: commit.hash, short: commit.short, subject: commit.subject, author: commit.author,
             at: commit.at, refs: commit.refs)
     }
+
+    public func work(since: Date?, limit: Int, sessionID: String?, hash: String?) async throws
+        -> WorkLedger?
+    {
+        guard var ledger = workLedger else { return nil }
+        ledger.commits = Array(
+            ledger.commits.filter { commit in
+                (since.map { commit.at >= $0 } ?? true)
+                    && (sessionID.map { commit.sessionID == $0 } ?? true)
+                    && (hash.map { commit.hash.hasPrefix($0) } ?? true)
+            }.prefix(limit))
+        return ledger
+    }
+
     public func diff(sessionID: String) async throws -> [FileDiff] { diffs }
 
     public func find(pattern: String) async throws -> [String] {

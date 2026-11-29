@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.73.0
+
+A client can ask which conversation made which commit.
+
+### Added
+- **`WorkObservingBackend`** with `work(since:limit:sessionID:hash:)`, answering a `WorkLedger` of `WorkCommit`s: a commit, the conversation that made it, the paths it changed, whether a remote has it (`pushed`, nil for a repository with no remote) and the tag it shipped in (`release`). `ClaudeCodeBackend` reads claude-bridge 1.42's `GET /work`; a bridge from before the route answers nil, which is "cannot say" and never "made nothing". `MockBackend(work:)` answers the same questions for a check or a demo.
+
 ## 0.72.1
 
 - Oh My Pi is told which provider a model goes through: a message and a queued message name it `provider/id`, because one id can stand behind several providers that are separate accounts (Grok through an xAI sign-in and through OpenCode Go) and the id alone left the bridge to pick one. A model whose provider is not known keeps going by its id, and Claude Code's and opencode's naming is unchanged.

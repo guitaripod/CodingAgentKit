@@ -1428,6 +1428,31 @@ extension ClaudeCodeBackend: GitObservingBackend {
     }
 }
 
+extension ClaudeCodeBackend: WorkObservingBackend {
+    /// `GET /work`. A bridge from before the route answers 404, which is "cannot say" and never
+    /// "made nothing".
+    public func work(since: Date?, limit: Int, sessionID: String?, hash: String?) async throws
+        -> WorkLedger?
+    {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let since {
+            query.append(
+                URLQueryItem(name: "since", value: String(Int(since.timeIntervalSince1970))))
+        }
+        if let sessionID, !sessionID.isEmpty {
+            query.append(URLQueryItem(name: "session", value: sessionID))
+        }
+        if let hash, !hash.isEmpty { query.append(URLQueryItem(name: "hash", value: hash)) }
+        do {
+            let data = try await http.send(builder.request(.get, "/work", query: query))
+            return try BridgeCoding.decoder.decode(WorkLedger.self, from: data)
+        } catch let error as AgentError {
+            if case .http(let status, _) = error, status == 404 || status == 400 { return nil }
+            throw error
+        }
+    }
+}
+
 struct BRStatus: Decodable {
     let agent: String?
     let model: String?
