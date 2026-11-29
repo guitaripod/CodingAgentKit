@@ -402,11 +402,23 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
 
     /// How a model is named on the wire: Claude's by its own id, and an agent's — Hermes, Gemini
     /// CLI — as `<agent id>/<model id>`, which is how the bridge knows which agent a turn is for.
+    /// Oh My Pi reaches one model id through several providers that are separate accounts, so
+    /// its model goes as `<provider>/<model id>`: the id alone leaves the bridge to guess which
+    /// account pays.
     func wireModel(_ selection: ModelSelection) -> String {
-        guard agentType == .claudeCode, machineFacts.isAgent(selection.providerID) else {
-            return selection.modelID
+        Self.wireModel(
+            selection, agentType: agentType, isAgent: machineFacts.isAgent(selection.providerID))
+    }
+
+    static func wireModel(_ selection: ModelSelection, agentType: AgentType, isAgent: Bool) -> String {
+        let qualified = "\(selection.providerID)/\(selection.modelID)"
+        switch agentType {
+        case .claudeCode: return isAgent ? qualified : selection.modelID
+        case .omp:
+            let door = selection.providerID
+            return door.isEmpty || door == "server" ? selection.modelID : qualified
+        case .openCode: return selection.modelID
         }
-        return "\(selection.providerID)/\(selection.modelID)"
     }
 
     /// Claude asks through the `AskUserQuestion` tool, which blocks on its own

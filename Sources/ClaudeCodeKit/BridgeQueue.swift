@@ -148,6 +148,12 @@ extension ClaudeCodeBackend {
         guard queueSupport.isSupported else { throw AgentError.unsupported("queue") }
     }
 
+    /// A queued message's model, named as a sent one is for Oh My Pi, whose providers are
+    /// separate accounts; a Claude bridge's queue keeps the bare id it has always read.
+    func queueModel(_ selection: ModelSelection) -> String {
+        agentType == .omp ? wireModel(selection) : selection.modelID
+    }
+
     public func enqueue(sessionID: String, prompt: EnqueuePrompt) async throws -> EnqueueResult {
         try await requireQueue()
         let attachments = prompt.prompt.attachments.compactMap { attachment -> BRSendAttachment? in
@@ -159,7 +165,7 @@ extension ClaudeCodeBackend {
         let body = try BridgeCoding.encoder.encode(
             BREnqueue(
                 id: prompt.id, text: prompt.prompt.text, kind: prompt.kind.rawValue,
-                model: prompt.prompt.model?.modelID, effort: prompt.prompt.reasoningEffort,
+                model: prompt.prompt.model.map(queueModel), effort: prompt.prompt.reasoningEffort,
                 attachments: attachments.isEmpty ? nil : attachments))
         let data = try await http.send(
             builder.request(.post, "/sessions/\(sessionID)/queue", body: body))
@@ -176,7 +182,7 @@ extension ClaudeCodeBackend {
         try await requireQueue()
         let body = try BridgeCoding.encoder.encode(
             BRQueueEdit(
-                text: edit.text, model: edit.model?.modelID, effort: edit.reasoningEffort))
+                text: edit.text, model: edit.model.map(queueModel), effort: edit.reasoningEffort))
         return try await changingQueue {
             try await http.send(
                 builder.request(.patch, "/sessions/\(sessionID)/queue/\(id)", body: body))

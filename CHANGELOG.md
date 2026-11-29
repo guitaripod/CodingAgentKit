@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.72.1
+
+- Oh My Pi is told which provider a model goes through: a message and a queued message name it `provider/id`, because one id can stand behind several providers that are separate accounts (Grok through an xAI sign-in and through OpenCode Go) and the id alone left the bridge to pick one. A model whose provider is not known keeps going by its id, and Claude Code's and opencode's naming is unchanged.
+
 ## 0.72.0
 
 An agent that signs in its own way says its key is the other way in.
