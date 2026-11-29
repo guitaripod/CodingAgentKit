@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.74.0
+
+A repository says whose each uncommitted change is.
+
+### Added
+- **`GitChange.owner`** (`GitOwner`: `sessionID`, `title`, `active`): the chat whose write the change is, as claude-bridge 1.43 traces it from its transcripts, and **`GitSnapshot.ownersTraced`**, true when the server looked. A change with no owner on a traced snapshot was looked for and not found; an untraced snapshot (an older bridge, or one still reading after a start) says nothing about whose anything is. An owner that cannot be read is dropped without losing the change.
+
 ## 0.73.0
 
 A client can ask which conversation made which commit.

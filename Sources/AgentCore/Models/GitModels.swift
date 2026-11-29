@@ -1,5 +1,28 @@
 import Foundation
 
+/// The conversation whose edits a path's uncommitted change is. A checkout several conversations
+/// share shows one working tree, and which of them touched a file is the thing a person needs
+/// before telling any of them to commit.
+public struct GitOwner: Sendable, Hashable, Codable {
+    public var sessionID: String
+    public var title: String
+    /// The conversation's turn is open right now.
+    public var active: Bool
+
+    public init(sessionID: String, title: String, active: Bool = false) {
+        self.sessionID = sessionID
+        self.title = title
+        self.active = active
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        sessionID = try container.decode(String.self, forKey: .sessionID)
+        title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
+        active = try container.decodeIfPresent(Bool.self, forKey: .active) ?? false
+    }
+}
+
 /// What one path in the working tree is doing, as git reports it.
 ///
 /// The two status letters stay apart: `index` is what a commit would take, `worktree` is what it
@@ -25,6 +48,10 @@ public struct GitChange: Sendable, Hashable, Codable, Identifiable {
     public var contains: Int?
     /// The file count stopped early — the directory holds at least that many.
     public var containsAtLeast: Bool
+    /// The conversation whose edit this is, when the server knows: the last conversation to edit
+    /// the path, and only while nothing has written it since. Nil for a change no conversation's
+    /// own edit explains, and from a server that does not say.
+    public var owner: GitOwner?
 
     public var id: String { path }
 
@@ -33,7 +60,7 @@ public struct GitChange: Sendable, Hashable, Codable, Identifiable {
         untracked: Bool = false, directory: Bool = false, conflicted: Bool = false,
         submodule: Bool = false, binary: Bool = false, insertions: Int = 0, deletions: Int = 0,
         stagedInsertions: Int = 0, stagedDeletions: Int = 0, bytes: Int? = nil,
-        contains: Int? = nil, containsAtLeast: Bool = false
+        contains: Int? = nil, containsAtLeast: Bool = false, owner: GitOwner? = nil
     ) {
         self.path = path
         self.original = original
@@ -51,6 +78,7 @@ public struct GitChange: Sendable, Hashable, Codable, Identifiable {
         self.bytes = bytes
         self.contains = contains
         self.containsAtLeast = containsAtLeast
+        self.owner = owner
     }
 
     public init(from decoder: any Decoder) throws {
@@ -72,6 +100,7 @@ public struct GitChange: Sendable, Hashable, Codable, Identifiable {
         contains = try container.decodeIfPresent(Int.self, forKey: .contains)
         containsAtLeast =
             try container.decodeIfPresent(Bool.self, forKey: .containsAtLeast) ?? false
+        owner = try? container.decodeIfPresent(GitOwner.self, forKey: .owner)
     }
 
     /// Changes anywhere: staged plus unstaged, which is what a row states next to a path.
@@ -125,13 +154,17 @@ public struct GitSnapshot: Sendable, Hashable, Codable {
     public var commits: [GitCommitSummary]
     public var truncated: Bool
     public var changedTotal: Int
+    /// The server looked for whose each change is. True with no `owner` on a change means it
+    /// looked and could not trace it; false means it could not look (an older server, or one
+    /// still reading its transcripts after a start).
+    public var ownersTraced: Bool
 
     public init(
         root: String, repo: Bool = true, branch: String? = nil, detached: Bool = false,
         head: String? = nil, upstream: String? = nil, ahead: Int = 0, behind: Int = 0,
         stashes: Int = 0, operation: String? = nil, remote: String? = nil, fetchedAt: Date? = nil,
         changes: [GitChange] = [], commits: [GitCommitSummary] = [], truncated: Bool = false,
-        changedTotal: Int = 0
+        changedTotal: Int = 0, ownersTraced: Bool = false
     ) {
         self.root = root
         self.repo = repo
@@ -149,6 +182,7 @@ public struct GitSnapshot: Sendable, Hashable, Codable {
         self.commits = commits
         self.truncated = truncated
         self.changedTotal = changedTotal
+        self.ownersTraced = ownersTraced
     }
 
     public init(from decoder: any Decoder) throws {
@@ -169,6 +203,7 @@ public struct GitSnapshot: Sendable, Hashable, Codable {
         commits = try container.decodeIfPresent([GitCommitSummary].self, forKey: .commits) ?? []
         truncated = try container.decodeIfPresent(Bool.self, forKey: .truncated) ?? false
         changedTotal = try container.decodeIfPresent(Int.self, forKey: .changedTotal) ?? 0
+        ownersTraced = try container.decodeIfPresent(Bool.self, forKey: .ownersTraced) ?? false
     }
 }
 
