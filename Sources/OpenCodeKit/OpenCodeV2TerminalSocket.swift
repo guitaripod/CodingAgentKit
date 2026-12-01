@@ -95,7 +95,7 @@ final class SocketSignals: @unchecked Sendable {
 
         func answered() async -> Bool {
             signals.reset()
-            socket.sendPing { error in if error == nil { signals.heard() } }
+            socket.sendPing { error in if error == nil { self.signals.heard() } }
             try? await Task.sleep(for: .seconds(15))
             return signals.isHeard
         }
