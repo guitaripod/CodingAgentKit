@@ -219,6 +219,46 @@ public struct OpenCodeV2Backend: OpenCodeGeneration {
             sidecar: isRunning == nil ? nil : TranscriptSidecar(interruption: cutOff))
     }
 
+    /// What the server wrote after `messageID`, for a client that holds the conversation up to it.
+    ///
+    /// A reopen, a reconnect and a record advance all used to read the whole conversation, from
+    /// its first message, to learn that a turn had written two more — hundreds of megabytes on a
+    /// long one, over a phone's link, to find out almost nothing happened. The route can be asked
+    /// from a position, so the read starts at the anchor: one request, empty when nothing is new.
+    ///
+    /// An empty page is two different answers, and the difference matters: nothing has been
+    /// written, or the anchor is not there any more because the transcript was rewritten under
+    /// this client. Asking after the anchor itself is what tells them apart, and a rewritten
+    /// transcript is answered with nil so the caller reads the whole of it.
+    ///
+    /// A suffix is not the conversation: the status, the queue and a standing revert still come
+    /// from the server's own records, which go out beside it, and the cut-off reading is left to
+    /// the whole read because deciding it needs the prompt that opened the turn.
+    public func transcript(for sessionID: String, after messageID: String) async throws
+        -> TranscriptSnapshot?
+    {
+        async let record = try? client.session(sessionID)
+        async let inbox = try? client.inbox(sessionID: sessionID)
+        async let running = liveness()
+        let records = try await client.suffixMessages(sessionID: sessionID, after: messageID)
+        if records.isEmpty {
+            guard try await client.holdsMessage(sessionID: sessionID, messageID: messageID)
+            else { return nil }
+        } else {
+            await compactions.record(
+                OpenCodeV2Mapping.compactionInFlight(records), for: sessionID)
+        }
+        let session = await record
+        let waiting = await inbox
+        let isRunning = await running.map { $0.contains(sessionID) }
+        return TranscriptSnapshot(
+            messages: OpenCodeV2Mapping.transcript(records, startsMidway: true),
+            status: isRunning.map { $0 ? .running : .idle },
+            retry: isRunning == true ? OpenCodeV2Mapping.pendingRetry(records) : nil,
+            revert: session?.revert.map(OpenCodeV2Mapping.revert),
+            queue: waiting.map(OpenCodeV2Mapping.queue))
+    }
+
     /// The end of the conversation and whether a turn is running, two small reads that go out
     /// together, for a client that already holds the beginning. The records are mapped as the
     /// tail of a transcript, which has had its first prompt already.

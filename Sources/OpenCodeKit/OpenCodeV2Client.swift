@@ -129,6 +129,69 @@ public struct OpenCodeV2Client: Sendable {
 
     static let messagePage = 200
 
+    /// What is new after `messageID`, oldest first — the records the server wrote after the newest
+    /// one a client already holds, asked for from that record by name rather than by walking the
+    /// conversation from its first message to find out where the client got to.
+    ///
+    /// The route has no "after" parameter; its cursor carries the position, and the server builds
+    /// one of exactly this shape itself: base64 of the id, the order of the page it came from and
+    /// which side of that id the page continues on. A page after `messageID` is an ascending page
+    /// continuing past it, which is this cursor, and the anchor is exclusive — the first record
+    /// answered is the one immediately after it.
+    ///
+    /// A small page, because a record carries the output its tools read: the median is a few
+    /// kilobytes and the largest in one real conversation is several megabytes. Only a page that
+    /// came back full is followed, and the server hands a cursor back on a last page too, so the
+    /// page's size is what says there may be more.
+    static func suffixCursor(after messageID: String) -> String {
+        let anchor = ["id": messageID, "order": "asc", "direction": "next"]
+        let json = (try? JSONCoding.encoder.encode(anchor)) ?? Data()
+        return json.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    static let suffixPage = 50
+
+    func suffixMessages(sessionID: String, after messageID: String) async throws -> [OC2Message] {
+        var collected: [OC2Message] = []
+        var cursor: String? = Self.suffixCursor(after: messageID)
+        while let pageCursor = cursor {
+            let page: OC2Page<OC2Message> = try decode(
+                await http.sendLarge(
+                    builder.request(
+                        .get, "/api/session/\(sessionID)/message",
+                        query: [
+                            URLQueryItem(name: "limit", value: "\(Self.suffixPage)"),
+                            URLQueryItem(name: "cursor", value: pageCursor),
+                        ]),
+                    timeout: ConnectionPolicy.transcriptTimeout))
+            collected.append(contentsOf: page.data)
+            guard page.data.count >= Self.suffixPage, let next = page.cursor?.next, next != pageCursor
+            else {
+                cursor = nil
+                continue
+            }
+            cursor = next
+        }
+        return collected
+    }
+
+    /// Whether the server still holds this record. An anchor it does not know is answered with an
+    /// empty page, exactly like an anchor with nothing after it, so a suffix that came back empty
+    /// has to be settled by asking about the anchor itself — 404 is a transcript that was rewritten
+    /// under the client and needs reading whole, not a conversation with nothing new in it.
+    func holdsMessage(sessionID: String, messageID: String) async throws -> Bool {
+        do {
+            try await http.send(
+                builder.request(.get, "/api/session/\(sessionID)/message/\(messageID)"))
+            return true
+        } catch let AgentError.http(status, _) where status == 404 {
+            return false
+        }
+    }
+
     /// The first page names its order; every page after it names only the cursor, which carries
     /// the order inside it — the server refuses a cursor beside an order as a contradiction.
     static func messageQuery(cursor: String?) -> [URLQueryItem] {

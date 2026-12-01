@@ -30,6 +30,10 @@ public actor AgentConversation {
     /// read has nothing to add to the read's answer when the read got there first, and this is how
     /// it knows that the account it holds is no longer the newest one.
     private var serverInstalls = 0
+    /// When the whole conversation was last read from the server. Between those reads a chat asks
+    /// only for what is new, so this is what keeps a message that changed under its own id — a turn
+    /// read while it was being written — from staying wrong for the life of the conversation.
+    private var lastFullReadAt: Date?
     private var goal: SessionGoal?
     private var compaction: CompactionActivity?
     /// How many seams the transcript held when the running compaction began — the count its own
@@ -1577,6 +1581,63 @@ public actor AgentConversation {
         return Array(held[..<joint]) + tail
     }
 
+    /// What is held up to and including the anchor, then what the server wrote after it. Nil when
+    /// the anchor is not held — the conversation was rewritten under this client, and only the
+    /// whole read can say what it is now.
+    static func joining(
+        _ suffix: [ChatMessage], after anchor: String, onto held: [ChatMessage]
+    ) -> [ChatMessage]? {
+        guard let joint = held.firstIndex(where: { $0.id == anchor }) else { return nil }
+        return Array(held[...joint]) + suffix
+    }
+
+    /// What a read answered: the server's own snapshot, and the conversation to install when the
+    /// answer was only the part after a message this device already held.
+    private struct TranscriptReading {
+        var snapshot: TranscriptSnapshot
+        var messages: [ChatMessage]?
+    }
+
+    /// How often a conversation reads the whole of itself however much of it this device holds.
+    private static let fullReadInterval: TimeInterval = 600
+
+    /// The message a suffix read should continue from, or nil when what is held is not a prefix of
+    /// the server's conversation and the read has to be the whole of it.
+    ///
+    /// Only a transcript the server itself gave is a prefix: a cache seed, a tail painted ahead of
+    /// the read and a conversation with a revert standing on it are all pictures of part of the
+    /// conversation, and a compaction under way is rewriting what the prefix means. A newest
+    /// message still being written is not an anchor either — its parts keep arriving under the same
+    /// id, so nothing after it can be the whole of what changed.
+    private func suffixAnchor(held: [ChatMessage]) -> String? {
+        guard readFromServer, revert == nil, compaction?.isRunning != true,
+            !recoveryRefreshInFlight,
+            let newest = held.last, newest.completedAt != nil,
+            let lastFullReadAt, Date().timeIntervalSince(lastFullReadAt) < Self.fullReadInterval
+        else { return nil }
+        return newest.id
+    }
+
+    /// Reads the conversation, asking only for what is new when this device already holds it.
+    ///
+    /// A reopen, a reconnect and a record advance each used to walk the whole conversation from its
+    /// first message — tens to hundreds of megabytes on a long one over a phone's link — to learn
+    /// that a turn had written two more. A chat holding a transcript the server itself gave it asks
+    /// from the newest message it has instead: one request, and an empty answer when nothing has
+    /// happened. Everything the suffix cannot account for is read whole, and so is the conversation
+    /// once a full read is older than ``fullReadInterval``.
+    private func readTranscript(behind held: [ChatMessage]) async throws -> TranscriptReading {
+        guard let anchor = suffixAnchor(held: held) else {
+            return TranscriptReading(snapshot: try await backend.transcript(for: sessionID))
+        }
+        guard let suffix = try? await backend.transcript(for: sessionID, after: anchor),
+            let joined = Self.joining(suffix.messages, after: anchor, onto: held)
+        else {
+            return TranscriptReading(snapshot: try await backend.transcript(for: sessionID))
+        }
+        return TranscriptReading(snapshot: suffix, messages: joined)
+    }
+
     /// A refetch nobody asked for, so a failure is a banner rather than a thrown error.
     ///
     /// A conversation holding no transcript has had one read and nothing else is coming: the
@@ -1731,7 +1792,8 @@ public actor AgentConversation {
             async let questionsFetch = fetchQuestions()
             async let goalFetch = carried ? nil : fetchGoal()
             async let cutOffFetch = carried ? InterruptionReading.cannotSay : fetchInterruption()
-            let snapshot = try await backend.transcript(for: sessionID)
+            let read = try await readTranscript(behind: preRefresh)
+            let snapshot = read.snapshot
             let compacting = try? await backend.runningCompaction(for: sessionID)
             let questions = await questionsFetch
             var goal = await goalFetch
@@ -1749,13 +1811,20 @@ public actor AgentConversation {
                 drainBufferedEvents(generation: gen)
                 return nil
             }
-            installReducer(
-                MessageReducer(agentType: backend.agentType, messages: snapshot.messages))
+            let toInstall = read.messages ?? snapshot.messages
+            let nothingNew =
+                read.messages != nil && toInstall.count == preRefresh.count
+                && toInstall.last?.id == preRefresh.last?.id
+            if !nothingNew {
+                installReducer(
+                    MessageReducer(agentType: backend.agentType, messages: toInstall))
+            }
             let folded = restoreMessagesTheStreamIsWriting(from: preRefresh)
             loadedTranscript = true
             provisionalTail = nil
             serverInstalls += 1
             openingRetries = 0
+            if read.messages == nil { lastFullReadAt = Date() }
             deriveStatusFromTranscript(reported: snapshot.status)
             backgroundWork = snapshot.backgroundWork
             retry = status == .running ? snapshot.retry : nil

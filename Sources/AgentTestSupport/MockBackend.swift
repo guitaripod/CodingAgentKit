@@ -95,6 +95,9 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         var runningCompaction: CompactionActivity?
         var transcriptDelay: Duration = .zero
         var transcriptFailures = 0
+        var servesSuffix = true
+        var suffixReads = 0
+        var transcriptReads = 0
         var servesRecentTranscript = false
         var recentReads = 0
         var queues: [String: QueueSnapshot] = [:]
@@ -258,6 +261,27 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         mutable.withLock { $0.transcriptFailures = count }
     }
 
+    /// Whether the server can hand back what comes after a message it already gave, the way
+    /// opencode 2 can. On by default, because the mock holds the whole log and a real server holds
+    /// it too; a test that wants a server which cannot read from a position turns it off.
+    public func serveTranscriptSuffix(_ serves: Bool) {
+        mutable.withLock { $0.servesSuffix = serves }
+    }
+
+    /// How many reads of "what comes after this message" have been made.
+    public var suffixReadCount: Int { mutable.withLock { $0.suffixReads } }
+
+    /// How many whole reads of a transcript have been made.
+    public var transcriptReadCount: Int { mutable.withLock { $0.transcriptReads } }
+
+    /// Takes a message out of what the server serves, the way a transcript rewritten under a
+    /// client loses one — the anchor a suffix read would name stops existing.
+    public func forgetInTranscript(_ id: String, for sessionID: String) {
+        mutable.withLock { state in
+            state.transcriptOnly[sessionID]?.removeAll { $0.id == id }
+        }
+    }
+
     /// Whether the server can read the end of a conversation without the rest of it, the way
     /// opencode 2 does. Off by default, which is a server that cannot.
     public func serveRecentTranscript(_ serves: Bool) {
@@ -363,6 +387,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
     /// The messages with the revert standing on the session, the way a server that keeps one on
     /// its record answers a re-read.
     public func transcript(for sessionID: String) async throws -> TranscriptSnapshot {
+        mutable.withLock { $0.transcriptReads += 1 }
         let delay = mutable.withLock { $0.transcriptDelay }
         if delay > .zero { try await Task.sleep(for: delay) }
         try mutable.withLock { state in
@@ -393,6 +418,30 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
             return state.chapterRevisions[sessionID] ?? 0
         }
         broadcast(.chapters(chapters, revision: revision), to: sessionID)
+    }
+
+    /// The conversation after a message the client already holds, answered from the same log the
+    /// whole read is built from. An anchor this log does not contain is answered the way the real
+    /// server answers one it does not know — with nothing at all — unless the mock is asked to be
+    /// a server that cannot read from a position.
+    public func transcript(for sessionID: String, after messageID: String) async throws
+        -> TranscriptSnapshot?
+    {
+        guard mutable.withLock({ $0.servesSuffix }) else { return nil }
+        mutable.withLock { $0.suffixReads += 1 }
+        let delay = mutable.withLock { $0.transcriptDelay }
+        if delay > .zero { try await Task.sleep(for: delay) }
+        try mutable.withLock { state in
+            guard state.transcriptFailures > 0 else { return }
+            state.transcriptFailures -= 1
+            throw AgentError.connection("the read was cut off")
+        }
+        let served = try await messages(for: sessionID)
+        guard let joint = served.firstIndex(where: { $0.id == messageID }) else { return nil }
+        return TranscriptSnapshot(
+            messages: Array(served[(joint + 1)...]),
+            status: mutable.withLock { $0.transcriptStatus },
+            revert: mutable.withLock { $0.standingReverts[sessionID] })
     }
 
     public func recentTranscript(for sessionID: String, limit: Int) async throws -> TranscriptSnapshot? {

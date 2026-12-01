@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.76.0
+
+A chat asks the server only for what is new instead of reading the whole conversation again.
+
+### Added
+- **`CodingAgentBackend.transcript(for:after:)`**: what the server wrote after a message the client already holds, oldest first, with the status, the queue and a standing revert the server gives beside it. `nil` from a backend that cannot read from a position, and from one whose anchor is gone.
+- **`OpenCodeKit` reads it from the message route's own cursor.** The route has no "after" parameter, but its cursor carries the position and the server builds one of exactly this shape itself: base64 of the message id, the page's order and which side of the id the page continues on. `OpenCodeV2Client.suffixCursor(after:)` builds that cursor and `suffixMessages` follows the returned pages until the server stops. An empty page is two different answers — nothing was written, or the anchor is gone because the transcript was rewritten — so `holdsMessage` asks after the anchor itself: 404 means the caller must read the whole conversation.
+- **A conversation reads whole only when it has to.** `AgentConversation` continues from the newest message it holds a server transcript for, and reads the whole conversation instead when a revert stands, a compaction is under way, the newest message is still being written, a recovery refresh is due, or the last whole read is older than ten minutes.
+
 ## 0.75.0
 
 A chat opens on its last messages instead of on the whole conversation above them.

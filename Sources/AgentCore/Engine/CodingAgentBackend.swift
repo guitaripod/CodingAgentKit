@@ -1019,6 +1019,15 @@ public protocol CodingAgentBackend: Sendable {
     /// latest of the conversation after one small request instead of after the whole transcript.
     /// `nil` from a backend that cannot read from the end, which leaves the full read as the only one.
     func recentTranscript(for sessionID: String, limit: Int) async throws -> TranscriptSnapshot?
+    /// What the server wrote after `messageID`, oldest first, with the status and the queue the
+    /// server gives beside it: a client holding the conversation up to that message asks for the
+    /// rest of it by name instead of reading the whole thing again to find out where it got to.
+    ///
+    /// `nil` from a backend that cannot read from a position, and from one whose anchor is gone —
+    /// a transcript rewritten under the client has to be read whole, and there is no way to tell
+    /// that apart from a conversation with nothing new in it except by asking.
+    func transcript(for sessionID: String, after messageID: String) async throws
+        -> TranscriptSnapshot?
     /// Where the server's own record of this session stands right now, asked on a clock while the
     /// event stream is silent. It exists because silence on a stream is not evidence that nothing
     /// happened: opencode's bus is per-process, so a turn another process on that machine is
@@ -1320,6 +1329,10 @@ extension CodingAgentBackend {
 
     public func revision(for sessionID: String) async throws -> SessionRevision? { nil }
     public func recentTranscript(for sessionID: String, limit: Int) async throws -> TranscriptSnapshot? { nil }
+
+    public func transcript(for sessionID: String, after messageID: String) async throws
+        -> TranscriptSnapshot?
+    { nil }
 
     public func transcript(for sessionID: String) async throws -> TranscriptSnapshot {
         TranscriptSnapshot(messages: try await messages(for: sessionID), status: nil)

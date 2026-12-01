@@ -114,6 +114,12 @@ public struct OpenCodeBackend: FileBrowsingBackend, RestartableBackend, GitObser
         try await resolved().recentTranscript(for: sessionID, limit: limit)
     }
 
+    public func transcript(for sessionID: String, after messageID: String) async throws
+        -> TranscriptSnapshot?
+    {
+        try await resolved().transcript(for: sessionID, after: messageID)
+    }
+
     public func send(_ prompt: SendPrompt, to sessionID: String) async throws {
         try await resolved().send(prompt, to: sessionID)
     }
