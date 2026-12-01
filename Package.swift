@@ -46,6 +46,8 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/swift-server/async-http-client.git", from: "1.35.0"),
+        .package(url: "https://github.com/apple/swift-nio.git", from: "2.104.0"),
+        .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.37.5"),
         .package(url: "https://github.com/apple/swift-log.git", from: "1.5.0"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.3.0"),
         .package(url: "https://github.com/apple/swift-docc-plugin.git", from: "1.3.0"),
@@ -74,7 +76,19 @@ let package = Package(
         ),
         .target(
             name: "OpenCodeKit",
-            dependencies: ["AgentCore"],
+            dependencies: [
+                "AgentCore",
+                .product(
+                    name: "NIOCore", package: "swift-nio", condition: .when(platforms: [.linux])),
+                .product(
+                    name: "NIOHTTP1", package: "swift-nio", condition: .when(platforms: [.linux])),
+                .product(
+                    name: "NIOPosix", package: "swift-nio", condition: .when(platforms: [.linux])),
+                .product(
+                    name: "NIOWebSocket", package: "swift-nio", condition: .when(platforms: [.linux])),
+                .product(
+                    name: "NIOSSL", package: "swift-nio-ssl", condition: .when(platforms: [.linux])),
+            ],
             swiftSettings: strict
         ),
         .target(
@@ -143,7 +157,15 @@ let package = Package(
         ),
         .testTarget(
             name: "OpenCodeKitTests",
-            dependencies: ["OpenCodeKit"],
+            dependencies: [
+                "OpenCodeKit",
+                .product(
+                    name: "NIOEmbedded", package: "swift-nio", condition: .when(platforms: [.linux])),
+                .product(
+                    name: "NIOPosix", package: "swift-nio", condition: .when(platforms: [.linux])),
+                .product(
+                    name: "NIOWebSocket", package: "swift-nio", condition: .when(platforms: [.linux])),
+            ],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(

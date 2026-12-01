@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.74.1
+
+A terminal on Linux reads its pty's frames as bytes, not as text.
+
+### Fixed
+- **The pty's socket on Linux speaks the protocol itself.** Foundation's `URLSessionWebSocketTask` on Linux decodes every text frame as UTF-8, and when one is not — a pty's output is free not to be, and a frame larger than one read of the socket arrives in pieces with a character cut between two of them — it fails the transfer from inside libcurl's callback. That failure calls back into the multi handle, so the process traps in `MultiHandle.performAction` with `CURLM_RECURSIVE_API_CALL`, which is how Tailscode died on open once a shell had drawn a full screen in neovim. `OpenCodeKit` now reads the pty over swift-nio on Linux: the upgrade is written and read by hand, so the replay opencode sends behind its `101` is kept; each message is handed over as the bytes the server wrote; and a message the server fragments is put back together before the reader sees it. Apple platforms keep `URLSessionWebSocketTask`, which is sound there.
+
 ## 0.74.0
 
 A repository says whose each uncommitted change is.

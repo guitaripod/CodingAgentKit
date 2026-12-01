@@ -178,7 +178,7 @@ actor OpenCodeV2TerminalHub {
     }
 
     private struct Seat {
-        var socket: URLSessionWebSocketTask?
+        var socket: (any TerminalSocket)?
         var socketID: UUID?
         var cols = 80
         var rows = 24
@@ -251,7 +251,7 @@ actor OpenCodeV2TerminalHub {
         seats[id] = seat
     }
 
-    func attach(_ socket: URLSessionWebSocketTask, as socketID: UUID, to id: String) {
+    func attach(_ socket: any TerminalSocket, as socketID: UUID, to id: String) {
         var seat = seat(id)
         seat.socket = socket
         seat.socketID = socketID
@@ -265,7 +265,7 @@ actor OpenCodeV2TerminalHub {
     }
 
     func forget(_ id: String) {
-        seats[id]?.socket?.cancel(with: .goingAway, reason: nil)
+        seats[id]?.socket?.close()
         seats[id] = nil
     }
 
@@ -285,7 +285,7 @@ actor OpenCodeV2TerminalHub {
         guard whole > 0 else { return }
         let text = String(decoding: pending.prefix(whole), as: UTF8.self)
         do {
-            try await socket.send(.string(text))
+            try await socket.sendText(text)
         } catch {
             seats[id]?.inputTail = pending
             throw AgentError.connection("The terminal is reconnecting.")
@@ -343,33 +343,33 @@ struct OpenCodeV2TerminalReader {
             guard let offset, let cursor = await hub.cursor(at: offset, for: id) else { return nil }
             return (offset, cursor)
         }()
-        let socket = URLSession.shared.webSocketTask(with: try client.ptySocketRequest(id, cursor: resume?.cursor))
+        let socket = TerminalSocketFactory.make(try client.ptySocketRequest(id, cursor: resume?.cursor))
         let socketID = UUID()
-        socket.resume()
+        try await socket.start()
         let pinger = Task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.pingEvery)
                 if Task.isCancelled { return }
-                if await !Self.answered(socket) {
-                    socket.cancel(with: .goingAway, reason: nil)
+                if await !socket.answered() {
+                    socket.close()
                     return
                 }
             }
         }
         defer {
             pinger.cancel()
-            socket.cancel(with: .goingAway, reason: nil)
+            socket.close()
         }
         try await withTaskCancellationHandler {
             try await read(socket, socketID: socketID, resume: resume, yield: yield)
         } onCancel: {
-            socket.cancel(with: .goingAway, reason: nil)
+            socket.close()
         }
         await hub.detach(socketID, from: id)
     }
 
     private func read(
-        _ socket: URLSessionWebSocketTask, socketID: UUID, resume: (bytes: UInt64, cursor: Int)?,
+        _ socket: any TerminalSocket, socketID: UUID, resume: (bytes: UInt64, cursor: Int)?,
         yield: @Sendable @escaping (TerminalFrame) -> Void
     ) async throws {
         var replay = Data()
@@ -378,7 +378,7 @@ struct OpenCodeV2TerminalReader {
         var position = OpenCodeV2TerminalHub.Position(bytes: 0, cursor: 0)
         var marks = await hub.marks(id)
         while !Task.isCancelled {
-            let message: URLSessionWebSocketTask.Message
+            let message: TerminalSocketFrame
             do {
                 message = try await socket.receive()
             } catch {
@@ -389,9 +389,9 @@ struct OpenCodeV2TerminalReader {
             }
             let bytes: Data
             switch message {
-            case .string(let text):
-                bytes = Data(text.utf8)
-            case .data(let data):
+            case .text(let text):
+                bytes = text
+            case .binary(let data):
                 if !started, let cursor = Self.metaCursor(data) {
                     let size = await hub.size(id)
                     let start = cursor - replayUnits
@@ -417,8 +417,6 @@ struct OpenCodeV2TerminalReader {
                     continue
                 }
                 bytes = data
-            @unknown default:
-                continue
             }
             let units = UTF8Count.utf16Units(in: bytes)
             guard started else {
@@ -478,22 +476,4 @@ struct OpenCodeV2TerminalReader {
         guard data.first == 0, data.count > 1, data.count < 256 else { return nil }
         return (try? JSONDecoder().decode(OC2PtyCursor.self, from: data.dropFirst()))?.cursor
     }
-
-    /// Whether the server answers a ping within fifteen seconds. The answer is read after the
-    /// wait rather than awaited, so a ping Foundation never calls back cannot hold the reader.
-    private static func answered(_ socket: URLSessionWebSocketTask) async -> Bool {
-        let pong = Pong()
-        socket.sendPing { error in if error == nil { pong.heard() } }
-        try? await Task.sleep(for: .seconds(15))
-        return pong.wasHeard
-    }
-}
-
-private final class Pong: @unchecked Sendable {
-    private let lock = NSLock()
-    private var answered = false
-
-    func heard() { lock.withLock { answered = true } }
-
-    var wasHeard: Bool { lock.withLock { answered } }
 }
