@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.75.0
+
+A chat opens on its last messages instead of on the whole conversation above them.
+
+### Fixed
+- **The end of a conversation is painted from one small read, even when nothing is held.** The tail was only ever asked for beside a transcript this device already had: a chat opened for the first time, or on a cache that had been pruned, held nothing, so its only read was the whole conversation walked from its first message — 200 records at a time, tens to hundreds of megabytes, and nothing on screen until the last page landed. The tail is asked for on every open now, and a tail that does not meet what is held replaces it until the full read says the whole of it, rather than leaving the reader looking at the transcript they opened the chat to get past. It arrives marked provisional, so the cache still installs over it with the tail spliced back on top, and a tail a full read overtook adds nothing.
+- **A read that failed is tried again on its own.** A conversation holding no transcript had one read and nothing else coming: the events that would have healed it were spent before the chat opened, and a session that has finished never advances its record. It is now asked twice more (a second, then four) while nothing is loaded; the record follower re-reads every tick until a transcript has landed; and the stale-turn nudge covers an idle conversation holding nothing. Leaving and reopening the chat is no longer the only way to make it fill in.
+- **A transcript read has its own deadline.** One page carries the output its tools read — tens of megabytes — and the resource budget that suits a health check ended one mid-body over a relayed link, which was a chat that never filled in. Large reads now go out on a pool of their own with `ConnectionPolicy.transcriptTimeout` (300 s), so one fails on a network error rather than on a deadline meant for a probe.
+
 ## 0.74.1
 
 A terminal on Linux reads its pty's frames as bytes, not as text.

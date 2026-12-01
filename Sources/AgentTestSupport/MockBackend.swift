@@ -94,6 +94,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         var transcriptStatus: BackendStatus?
         var runningCompaction: CompactionActivity?
         var transcriptDelay: Duration = .zero
+        var transcriptFailures = 0
         var servesRecentTranscript = false
         var recentReads = 0
         var queues: [String: QueueSnapshot] = [:]
@@ -251,6 +252,12 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         mutable.withLock { $0.transcriptDelay = delay }
     }
 
+    /// Makes the next `count` reads of the transcript fail the way a read that timed out on the
+    /// wire does, so a conversation that never got its first transcript can be driven that way.
+    public func failTranscriptReads(_ count: Int) {
+        mutable.withLock { $0.transcriptFailures = count }
+    }
+
     /// Whether the server can read the end of a conversation without the rest of it, the way
     /// opencode 2 does. Off by default, which is a server that cannot.
     public func serveRecentTranscript(_ serves: Bool) {
@@ -358,6 +365,11 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
     public func transcript(for sessionID: String) async throws -> TranscriptSnapshot {
         let delay = mutable.withLock { $0.transcriptDelay }
         if delay > .zero { try await Task.sleep(for: delay) }
+        try mutable.withLock { state in
+            guard state.transcriptFailures > 0 else { return }
+            state.transcriptFailures -= 1
+            throw AgentError.connection("the read was cut off")
+        }
         let messages = try await messages(for: sessionID)
         return TranscriptSnapshot(
             messages: messages, status: mutable.withLock { $0.transcriptStatus },

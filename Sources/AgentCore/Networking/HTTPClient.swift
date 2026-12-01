@@ -11,6 +11,11 @@ public struct HTTPClient: Sendable {
     private let session: URLSession
     #if !canImport(FoundationNetworking)
         private let streamSession: URLSession
+        /// Transcript reads get a pool of their own with the longer total budget
+        /// (``ConnectionPolicy/transcriptTimeout``): a single page of a long conversation is tens
+        /// of megabytes, and the short resource deadline a health check is happy with ends one
+        /// mid-body.
+        private let largeSession: URLSession
     #endif
     private let logger: Logger
     /// Kept so the Linux challengeable path can honour the same deadline the session was built
@@ -22,6 +27,7 @@ public struct HTTPClient: Sendable {
         self.policy = .default
         #if !canImport(FoundationNetworking)
             self.streamSession = Self.makeStreamSession()
+            self.largeSession = session
         #endif
         self.logger = logger
     }
@@ -31,6 +37,7 @@ public struct HTTPClient: Sendable {
         self.policy = policy
         #if !canImport(FoundationNetworking)
             self.streamSession = Self.makeStreamSession()
+            self.largeSession = SessionPool.largeSession(for: policy)
         #endif
         self.logger = logger
     }
@@ -58,11 +65,13 @@ public struct HTTPClient: Sendable {
     /// body gathered in memory by `URLSession` cost a phone more than five times its size while it
     /// arrived (362 MB for a 57 MB page on an iPhone XS) and a mapped file costs nothing until it
     /// is decoded. Elsewhere it is the same read as ``send(_:)``.
-    public func sendLarge(_ request: URLRequest) async throws -> Data {
+    public func sendLarge(_ request: URLRequest, timeout: Duration? = nil) async throws -> Data {
+        let deadline = timeout ?? policy.requestTimeout
         #if canImport(FoundationNetworking)
-            return try await send(request)
+            return try await send(request, timeout: deadline)
         #else
-            let (data, http) = try await exchangeThroughFile(request, timeout: policy.requestTimeout)
+            let (data, http) = try await exchangeThroughFile(
+                request, timeout: deadline, session: largeSession)
             guard (200..<300).contains(http.statusCode) else {
                 throw AgentError.http(
                     status: http.statusCode, body: String(data: data.prefix(4096), encoding: .utf8) ?? "")
@@ -157,9 +166,9 @@ public struct HTTPClient: Sendable {
     }
 
     #if !canImport(FoundationNetworking)
-        private func exchangeThroughFile(_ request: URLRequest, timeout: Duration) async throws
-            -> (Data, HTTPURLResponse)
-        {
+        private func exchangeThroughFile(
+            _ request: URLRequest, timeout: Duration, session: URLSession
+        ) async throws -> (Data, HTTPURLResponse) {
             logger.debug("→ \(request.httpMethod ?? "GET") \(request.url?.absoluteString ?? "?") to a file")
             let file: URL
             let response: URLResponse
@@ -516,6 +525,9 @@ public struct HTTPClient: Sendable {
 enum SessionPool {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var sessions: [ConnectionPolicy: URLSession] = [:]
+    #if !canImport(FoundationNetworking)
+        nonisolated(unsafe) private static var largeSessions: [ConnectionPolicy: URLSession] = [:]
+    #endif
 
     static func session(for policy: ConnectionPolicy) -> URLSession {
         lock.withLock {
@@ -525,6 +537,28 @@ enum SessionPool {
             return made
         }
     }
+
+    #if !canImport(FoundationNetworking)
+        /// The pool transcript reads share: the same deadlines as every other read, except that
+        /// the whole body may take ``ConnectionPolicy/transcriptTimeout`` to arrive.
+        static func largeSession(for policy: ConnectionPolicy) -> URLSession {
+            lock.withLock {
+                if let existing = largeSessions[policy] { return existing }
+                let made = URLSession(configuration: largeConfiguration(for: policy))
+                largeSessions[policy] = made
+                return made
+            }
+        }
+
+        private static func largeConfiguration(
+            for policy: ConnectionPolicy
+        ) -> URLSessionConfiguration {
+            let configuration = configuration(for: policy)
+            configuration.timeoutIntervalForResource =
+                ConnectionPolicy.transcriptTimeout.timeInterval
+            return configuration
+        }
+    #endif
 
     /// Eight connections to a host rather than four, because the four used to be per backend and
     /// are now shared by every backend reaching that host: a chat opening fires five reads at once

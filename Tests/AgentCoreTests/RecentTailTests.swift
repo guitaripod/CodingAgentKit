@@ -81,7 +81,7 @@ private struct Watched {
         watched.observer.cancel()
     }
 
-    @Test func aTailThatDoesNotMeetWhatIsHeldIsLeftToTheFullRead() async {
+    @Test func aTailThatDoesNotMeetWhatIsHeldReplacesItUntilTheWholeIsRead() async {
         let backend = MockBackend(
             agentType: .openCode, script: held(["u1", "a1"]), interactive: false)
         backend.serveRecentTranscript(true)
@@ -95,8 +95,9 @@ private struct Watched {
         backend.delayTranscript(by: .milliseconds(300))
         await watched.conversation.reconnect()
 
-        try? await Task.sleep(for: .milliseconds(150))
-        #expect(await watched.conversation.state.messages.count == 2)
+        #expect(
+            await watched.becomes(within: 20) { $0.messages.count == 30 },
+            "the newest were still waiting on a conversation that had moved further than a tail reaches")
         #expect(await watched.becomes(within: 400) { $0.messages.count == 42 })
         watched.observer.cancel()
     }

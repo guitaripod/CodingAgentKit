@@ -39,6 +39,12 @@ public struct ConnectionPolicy: Sendable, Hashable {
     /// same day.
     public static let blockingTurn = Duration.seconds(900)
 
+    /// Deadline for a read whose answer is the conversation itself. One page of a transcript
+    /// carries the output its tools read, so it runs to tens of megabytes, and the short budget
+    /// that suits a health check ended it mid-body on a relayed link — which a chat opened onto a
+    /// long conversation saw as a screen that never filled in.
+    public static let transcriptTimeout = Duration.seconds(300)
+
     /// Backoff delay for a given zero-based attempt: capped exponential with proportional jitter.
     public func backoffDelay(attempt: Int, jitterFraction: Double) -> Duration {
         let exponent = min(attempt, 16)

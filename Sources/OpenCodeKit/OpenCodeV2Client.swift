@@ -117,7 +117,8 @@ public struct OpenCodeV2Client: Sendable {
                 await http.sendLarge(
                     builder.request(
                         .get, "/api/session/\(sessionID)/message",
-                        query: Self.messageQuery(cursor: cursor))))
+                        query: Self.messageQuery(cursor: cursor)),
+                    timeout: ConnectionPolicy.transcriptTimeout))
             collected.append(contentsOf: page.data)
             guard page.data.count >= Self.messagePage, let next = page.cursor?.next, next != cursor
             else { break }
@@ -213,7 +214,8 @@ public struct OpenCodeV2Client: Sendable {
                     query: [
                         URLQueryItem(name: "limit", value: "\(limit)"),
                         URLQueryItem(name: "order", value: "desc"),
-                    ])))
+                    ]),
+                timeout: ConnectionPolicy.transcriptTimeout))
         return page.data.reversed()
     }
 

@@ -17,6 +17,19 @@ public actor AgentConversation {
     private var connection: ConnectionPhase = .connecting
     private var connectionChangedAt = Date()
     private var loadedTranscript = false
+    /// Whether the server itself has said the whole conversation. A cache seed and a tail are
+    /// pictures this device already had or was handed; neither is the server's own account of the
+    /// whole of it, and a conversation holding only those is still owed a read.
+    private var readFromServer: Bool { serverInstalls > 0 }
+    /// The newest messages shown before any conversation has been installed, painted from one
+    /// small read so a chat opened onto a long transcript shows its end at once instead of waiting
+    /// for every page above it. Nil once the cache or the server has said the whole of it; the
+    /// cache splices this back on top of itself rather than replacing the newest with the older.
+    private var provisionalTail: [ChatMessage]?
+    /// How many times the server's own transcript has been installed. A tail asked for before a
+    /// read has nothing to add to the read's answer when the read got there first, and this is how
+    /// it knows that the account it holds is no longer the newest one.
+    private var serverInstalls = 0
     private var goal: SessionGoal?
     private var compaction: CompactionActivity?
     /// How many seams the transcript held when the running compaction began — the count its own
@@ -936,6 +949,9 @@ public actor AgentConversation {
         reachedTerminal = false
         lastEventAt = Date()
         lastRecordSeen = nil
+        openingRetry?.cancel()
+        openingRetry = nil
+        openingRetries = 0
         let seeding = Task { [weak self] in
             await self?.seedFromCache(generation: gen)
         }
@@ -1193,7 +1209,7 @@ public actor AgentConversation {
     /// an answer forever. The transcript on the server is whole either way, so a quiet refetch is
     /// the one move that is free when the turn is merely slow and healing when it is not.
     private func nudgeIfStale(generation gen: Int) async {
-        guard gen == generation, status == .running, connection == .live,
+        guard gen == generation, status == .running || !readFromServer, connection == .live,
             !refreshInFlight, !recoveryRefreshInFlight,
             Date().timeIntervalSince(lastEventAt) > Self.staleTurnThreshold
         else { return }
@@ -1260,12 +1276,12 @@ public actor AgentConversation {
             emit()
         }
         if let updatedAt = reading.updatedAt {
-            if let seen = lastRecordSeen {
-                if updatedAt > seen {
-                    lastRecordSeen = updatedAt
-                    reread = true
-                }
-            } else {
+            if let seen = lastRecordSeen, updatedAt > seen {
+                lastRecordSeen = updatedAt
+                reread = true
+            } else if !readFromServer, lastFailure?.retryable != false {
+                reread = true
+            } else if lastRecordSeen == nil {
                 lastRecordSeen = updatedAt
             }
         }
@@ -1482,13 +1498,24 @@ public actor AgentConversation {
     /// Paints what the cache holds while the server is being asked, never in front of it: the read
     /// of a cache file can be tens of megabytes, and the live transcript is not made to wait for
     /// it. A transcript that has landed since is newer than anything the cache can say.
+    ///
+    /// The end of the conversation may already be on screen from ``adoptRecentTail``, which says in
+    /// one small read what the cache takes tens of megabytes to say. The cache is still the better
+    /// picture — it is the whole conversation and the tail is not — so it is installed over it, with
+    /// the tail spliced back on top, because a read that restores the beginning must not take the
+    /// newest messages away to do it.
     private func seedFromCache(generation gen: Int) async {
-        guard let cache, reducer.snapshot.isEmpty else { return }
+        guard let cache, reducer.snapshot.isEmpty || provisionalTail != nil else { return }
         let cached = await cache.messages(for: sessionID)
-        guard gen == generation, !Task.isCancelled, !cached.isEmpty, reducer.snapshot.isEmpty,
-            !loadedTranscript
+        guard gen == generation, !Task.isCancelled, !cached.isEmpty, !loadedTranscript,
+            reducer.snapshot.isEmpty || provisionalTail != nil
         else { return }
-        installReducer(MessageReducer(agentType: backend.agentType, messages: cached))
+        let tail = provisionalTail
+        provisionalTail = nil
+        installReducer(
+            MessageReducer(
+                agentType: backend.agentType,
+                messages: tail.flatMap { Self.splice($0, onto: cached) } ?? cached))
         loadedTranscript = true
         syncTranscriptQuestions()
         emit()
@@ -1506,18 +1533,35 @@ public actor AgentConversation {
     /// walk every page from the first message to reach them, which on a long conversation is
     /// megabytes. The newest are asked for beside it, and when the oldest of them is a message
     /// already held, everything held before it is still true and the server's account of the
-    /// rest replaces what was held after it. A tail that does not meet what is held — more new
-    /// messages than it reads — is left alone; the full read installs the same conversation a
-    /// moment later whichever of them lands first, and while it is out the events the stream
-    /// delivers are held for it as ever, so nothing here touches them.
+    /// rest replaces what was held after it. A tail that does not meet what is held has more new
+    /// messages than it reads, and it is shown on its own rather than spliced: what is held above
+    /// it is what the reader opened the chat to get past. The full read installs the same
+    /// conversation a moment later whichever of them lands first, and while it is out the events
+    /// the stream delivers are held for it as ever, so nothing here touches them.
+    ///
+    /// A chat this device holds nothing for is the case the tail matters most in and the case it
+    /// used to be refused in: the transcript on screen was the cache's, and a chat opened for the
+    /// first time — or on a cache that had been pruned — had no cache to seed it, so its only read
+    /// was the whole conversation from its first message. Its end is now painted from the tail
+    /// alone. So is the end of a conversation that moved further than a tail reaches, where the
+    /// alternative was the held transcript — which is what the reader was already looking at and
+    /// what the chat was opened to get past. Both are marked provisional: the cache may still be
+    /// the better picture and the full read still owns the final word.
+    ///
+    /// The tail is not asked for again once the server has said the whole of it, and one whose
+    /// read was overtaken by that read adds nothing.
     private func adoptRecentTail(generation gen: Int) async {
-        guard loadedTranscript, !reducer.snapshot.isEmpty,
+        let installs = serverInstalls
+        guard
             let tail = try? await backend.recentTranscript(
                 for: sessionID, limit: Self.recentTailLimit),
-            !Task.isCancelled, gen == generation, refreshInFlight, !reachedTerminal,
-            let joined = Self.splice(tail.messages, onto: reducer.snapshot)
+            !Task.isCancelled, gen == generation, !reachedTerminal, serverInstalls == installs,
+            !tail.messages.isEmpty
         else { return }
-        installReducer(MessageReducer(agentType: backend.agentType, messages: joined))
+        let joined = Self.splice(tail.messages, onto: reducer.snapshot)
+        let shown = joined ?? tail.messages
+        installReducer(MessageReducer(agentType: backend.agentType, messages: shown))
+        provisionalTail = joined == nil ? shown : nil
         deriveStatusFromTranscript(reported: tail.status)
         retry = status == .running ? tail.retry : nil
         syncTranscriptQuestions()
@@ -1534,12 +1578,63 @@ public actor AgentConversation {
     }
 
     /// A refetch nobody asked for, so a failure is a banner rather than a thrown error.
+    ///
+    /// A conversation holding no transcript has had one read and nothing else is coming: the
+    /// events that would have healed it were spent before this chat was opened, and a session
+    /// that has finished never advances its record. Left at that, the chat sits on whatever the
+    /// screen happened to have until the reader leaves and opens it again — which is the re-entry
+    /// this is here to remove. So a read that failed with nothing to show for it is tried again on
+    /// its own, twice, before the failure is allowed to be the last word.
     private func refreshQuietly(generation gen: Int) async {
         guard let error = await refreshSerialized(generation: gen),
             !(error is CancellationError), gen == generation, !reachedTerminal
         else { return }
+        await putBackWhatTheFailedReadDisplaced(generation: gen)
         lastFailure = Self.failure(from: error)
         emit()
+        scheduleOpeningRetry(generation: gen)
+    }
+
+    /// A tail that could not be joined to what was held took the held transcript off the screen to
+    /// put the newest messages on it. That trade is worth making while a read is on its way, and
+    /// not worth keeping when the read fails: the cache still holds the conversation this device
+    /// last had, so it goes back, and the retry still owns the claim that nothing has been read.
+    private func putBackWhatTheFailedReadDisplaced(generation gen: Int) async {
+        guard provisionalTail != nil, !readFromServer, let cache else { return }
+        let cached = await cache.messages(for: sessionID)
+        guard gen == generation, !Task.isCancelled, provisionalTail != nil, !readFromServer,
+            !cached.isEmpty
+        else { return }
+        provisionalTail = nil
+        installReducer(MessageReducer(agentType: backend.agentType, messages: cached))
+        syncTranscriptQuestions()
+        emit()
+    }
+
+    /// How long a conversation that never got its transcript waits before asking again, and how
+    /// many times. Long enough that a socket still being dialled has a chance, short enough that a
+    /// reader who notices the delay sees it end without leaving the chat.
+    private static let openingRetryDelays: [Duration] = [.seconds(1), .seconds(4)]
+
+    private var openingRetry: Task<Void, Never>?
+    private var openingRetries = 0
+
+    private func scheduleOpeningRetry(generation gen: Int) {
+        guard !readFromServer, openingRetry == nil,
+            openingRetries < Self.openingRetryDelays.count
+        else { return }
+        let delay = Self.openingRetryDelays[openingRetries]
+        openingRetries += 1
+        openingRetry = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, !Task.isCancelled else { return }
+            await self.forgetOpeningRetry()
+            await self.refreshQuietly(generation: gen)
+        }
+    }
+
+    private func forgetOpeningRetry() {
+        openingRetry = nil
     }
 
     /// Refetches run one at a time, in the order they were asked for.
@@ -1615,8 +1710,9 @@ public actor AgentConversation {
     /// folded onto is the one in place when the read goes out.
     private func performRefresh(generation gen: Int, queued: QueuedRefresh) async -> Error? {
         guard gen == generation else { return nil }
+        let tailStartedBehind = serverInstalls
         let tailing = Task { [weak self] in await self?.adoptRecentTail(generation: gen) }
-        defer { tailing.cancel() }
+        defer { if serverInstalls != tailStartedBehind { tailing.cancel() } }
         let permit: RefreshGate.Permit
         do {
             permit = try await refreshGate.acquire(priority: refreshPriorityBox)
@@ -1657,6 +1753,9 @@ public actor AgentConversation {
                 MessageReducer(agentType: backend.agentType, messages: snapshot.messages))
             let folded = restoreMessagesTheStreamIsWriting(from: preRefresh)
             loadedTranscript = true
+            provisionalTail = nil
+            serverInstalls += 1
+            openingRetries = 0
             deriveStatusFromTranscript(reported: snapshot.status)
             backgroundWork = snapshot.backgroundWork
             retry = status == .running ? snapshot.retry : nil
