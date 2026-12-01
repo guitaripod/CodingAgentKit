@@ -322,6 +322,7 @@ public actor AgentConversation {
                 Date().timeIntervalSince(running.startedAt) > Self.compactionReadGrace
             else { return }
             endCompaction()
+            readTheSeamTheCompactionLeft()
             return
         }
         guard compaction?.isRunning != false else { return }
@@ -351,6 +352,16 @@ public actor AgentConversation {
         compaction = nil
         seamsWhenCompactionBegan = nil
         noteCompactionEnded()
+    }
+
+    /// A compaction's seam is written where the compaction stood in the conversation, and never at
+    /// the end of it: a read that continues from the newest message cannot bring it back, so a card
+    /// that ends on the stream's word alone would come down and leave the chat with no trace that
+    /// anything was summarized. Ended during a read, the read has the seam already; ended between
+    /// them, this is the read that draws it.
+    private func readTheSeamTheCompactionLeft() {
+        guard connection == .live, !reachedTerminal, !refreshInFlight else { return }
+        scheduleRecoveryRefresh(generation: generation)
     }
 
     private func noteCompactionEnded() {

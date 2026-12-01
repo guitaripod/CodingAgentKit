@@ -296,6 +296,13 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         mutable.withLock { $0.runningCompaction = activity }
     }
 
+    /// Announces a compaction to whoever is listening, the way a server that reports one does: the
+    /// stream says it began or ended, and a read afterwards is what the seam comes back on.
+    public func announceCompaction(_ activity: CompactionActivity?, for sessionID: String) {
+        mutable.withLock { $0.runningCompaction = activity }
+        deliverNow([MockScriptStep(.compaction(activity), delay: .zero)], to: sessionID)
+    }
+
     public func runningCompaction(for sessionID: String) async throws -> CompactionActivity? {
         mutable.withLock { $0.runningCompaction }
     }

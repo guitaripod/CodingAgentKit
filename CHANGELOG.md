@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.76.1
+
+A queued prompt that carries a file can be edited, and a finished compaction leaves its seam.
+
+### Fixed
+- **A compaction the stream says has ended is read back, so the seam it left stays in the chat.** The summary is written where the compaction stood in the conversation, never at the end of it, so a card that came down on the stream's word alone left the chat with no trace that anything had been summarized — and a read that continues from the newest message cannot bring the seam back either. Ending a compaction outside a read now reads the whole conversation once, which is what draws it.
+- **`editQueued` hands a file back in the shape the prompt route reads it from.** The inbox keeps a prompt's file as its bytes, its type and where they came from (`{data, mime, source}`); the prompt route takes one by where to read it from (`{uri}`). An edit took the item out of the inbox and admitted its payload unchanged, so editing any waiting prompt with an attachment was refused with `Missing key at ["files"][0]["uri"]`, and the prompt — not just the file — was lost with it. A file is translated on the way back now: the recorded source where it has one, and the bytes as a data uri where the file only ever lived inline.
+
 ## 0.76.0
 
 A chat asks the server only for what is new instead of reading the whole conversation again.

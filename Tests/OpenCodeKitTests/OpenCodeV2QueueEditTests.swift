@@ -73,16 +73,25 @@ final class QueueEditServer: @unchecked Sendable {
                 guard let body, let value = try? JSONCoding.decoder.decode(JSONValue.self, from: body)
                 else { return Self.badRequest }
                 admittedBodies.append(value)
+                guard Self.filesAreAddressable(value["files"]) else {
+                    return Self.missingFileURI
+                }
                 guard let id = value["id"]?.stringValue, !items.contains(where: { $0.id == id })
                 else { return (200, nil, Self.json) }
                 guard !refusedAdmits.contains(id) else { return Self.refused }
                 clock += 13
+                let filed: [JSONValue]
+                if case .array(let entries)? = value["files"] {
+                    filed = entries.compactMap(Self.filed)
+                } else {
+                    filed = []
+                }
                 items.append(
                     Item(
                         id: id,
                         payload: .object([
                             "text": value["text"] ?? .string(""),
-                            "files": value["files"] ?? .array([]),
+                            "files": .array(filed),
                         ]),
                         delivery: value["delivery"]?.stringValue,
                         created: clock))
@@ -113,6 +122,42 @@ final class QueueEditServer: @unchecked Sendable {
     private static let notFound = (404, Data(#"{"_tag":"SessionNotFoundError"}"#.utf8), "application/json")
     private static let badRequest = (400, Data(#"{"_tag":"InvalidRequestError"}"#.utf8), "application/json")
     private static let refused = (500, Data(#"{"_tag":"UnknownError"}"#.utf8), "application/json")
+    /// What the prompt route answers a file it cannot read from — the shape the real server names
+    /// with `Missing key at ["files"][0]["uri"]`, which an inbox's stored file does not have.
+    private static let missingFileURI = (
+        400,
+        Data(#"{"_tag":"InvalidRequestError","message":"Missing key at [\"files\"][0][\"uri\"]"}"#.utf8),
+        "application/json"
+    )
+
+    /// A file the prompt route accepted, filed the way the inbox keeps it: the bytes, their type,
+    /// and where they came from. The real server does this itself, and the queue's mapping reads
+    /// the filed shape back.
+    private static func filed(_ file: JSONValue) -> JSONValue? {
+        guard let uri = file["uri"]?.stringValue else { return nil }
+        let prefix = "data:"
+        guard uri.hasPrefix(prefix), let comma = uri.firstIndex(of: ",") else {
+            return .object([
+                "data": .string(""), "mime": .string("application/octet-stream"),
+                "source": .object(["type": .string("uri"), "uri": .string(uri)]),
+                "name": file["name"] ?? .string(uri),
+            ])
+        }
+        let header = String(uri[uri.index(uri.startIndex, offsetBy: prefix.count)..<comma])
+        let mime = header.split(separator: ";").first.map(String.init) ?? "application/octet-stream"
+        var body: [String: JSONValue] = [
+            "data": .string(String(uri[uri.index(after: comma)...])),
+            "mime": .string(mime),
+            "source": .object(["type": .string("inline")]),
+        ]
+        if let name = file["name"] { body["name"] = name }
+        return .object(body)
+    }
+
+    private static func filesAreAddressable(_ files: JSONValue?) -> Bool {
+        guard case .array(let entries)? = files else { return true }
+        return entries.allSatisfy { $0["uri"]?.stringValue != nil }
+    }
 
     private static func encode(_ value: JSONValue) -> Data? {
         try? JSONCoding.encoder.encode(value)
@@ -225,12 +270,33 @@ final class QueueEditServerProtocol: URLProtocol {
             admitted[0]["files"]
                 == .array([
                     .object([
-                        "data": .string("AAAA"), "mime": .string("image/png"),
+                        "uri": .string("data:image/png;base64,AAAA"),
                         "name": .string("/tmp/a.png"),
                     ])
-                ]))
+                ]),
+            "the prompt route takes a file by where to read it, not by the bytes the inbox stores")
         #expect(admitted[1]["id"]?.stringValue == "msg_3")
         #expect(admitted[1]["text"]?.stringValue == "three")
+    }
+
+    @Test func aFileIsPutBackWhereItCameFromRatherThanAsTheBytesTheInboxKeeps() async throws {
+        Self.seed([
+            .user(
+                "msg_1", "look at this", delivery: "queue",
+                files: .array([
+                    .object([
+                        "data": .string("AAAA"), "mime": .string("image/png"),
+                        "source": .object([
+                            "type": .string("uri"), "uri": .string("file:///tmp/a.png"),
+                        ]),
+                    ])
+                ])),
+        ])
+        _ = try await Self.backend().editQueued(
+            sessionID: Self.sessionID, id: "msg_1", edit: QueuedPromptEdit(text: "look again"))
+
+        let admitted = QueueEditServer.shared.admitted
+        #expect(admitted.first?["files"] == .array([.object(["uri": .string("file:///tmp/a.png")])]))
     }
 
     @Test func oneRefusedAdmissionStillPutsTheRestOfTheQueueBack() async throws {

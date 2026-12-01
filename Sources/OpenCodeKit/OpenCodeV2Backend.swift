@@ -525,9 +525,34 @@ public struct OpenCodeV2Backend: OpenCodeGeneration {
         var body: [String: JSONValue] = [:]
         if case .object(let payload)? = item.payload { body = payload }
         if let text { body["text"] = .string(text) }
+        if case .array(let files)? = body["files"] {
+            let restored = files.compactMap(readmittedFile)
+            body["files"] = restored.isEmpty ? nil : .array(restored)
+        }
         body["id"] = .string(item.id)
         if let delivery = item.delivery { body["delivery"] = .string(delivery) }
         body["resume"] = .bool(false)
+        return .object(body)
+    }
+
+    /// A file the inbox keeps as its bytes with the place they came from recorded beside them, and
+    /// the prompt route takes one by where to read it from instead. Handing the stored shape back
+    /// is a file with no `uri` and the server refuses the whole prompt over it, so a file taken out
+    /// of the inbox to be put back is translated: the recorded source when there is one, and the
+    /// bytes themselves as a data uri when the file only ever lived inline.
+    private static func readmittedFile(_ file: JSONValue) -> JSONValue? {
+        var body: [String: JSONValue] = [:]
+        if let source = file["source"], source["type"]?.stringValue == "uri",
+            let uri = source["uri"]?.stringValue
+        {
+            body["uri"] = .string(uri)
+        } else if let data = file["data"]?.stringValue, let mime = file["mime"]?.stringValue {
+            body["uri"] = .string("data:\(mime);base64,\(data)")
+        } else {
+            return nil
+        }
+        if let name = file["name"] { body["name"] = name }
+        if let description = file["description"] { body["description"] = description }
         return .object(body)
     }
 
