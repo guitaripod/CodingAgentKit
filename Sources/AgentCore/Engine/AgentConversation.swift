@@ -41,6 +41,10 @@ public actor AgentConversation {
     /// join — the one thing a suffix read and a tail read cannot see — and that read is answered
     /// from the whole conversation instead.
     private var recordAdvanced = false
+    /// Whether this conversation has been opened or redialled since it last read the server. A
+    /// reopen paints the end of the conversation before the read that follows it, which on a slow
+    /// link is the difference between a chat that opens and one that sits on a placeholder.
+    private var reopened = true
     private var goal: SessionGoal?
     private var compaction: CompactionActivity?
     /// How many seams the transcript held when the running compaction began — the count its own
@@ -260,6 +264,7 @@ public actor AgentConversation {
     /// a client's reveal adopts whole rather than plays out.
     private func bumpGeneration() {
         generation += 1
+        reopened = true
         refreshChain?.cancel()
         refreshChain = nil
         queuedRefresh = nil
@@ -1576,6 +1581,7 @@ public actor AgentConversation {
     /// read was overtaken by that read adds nothing.
     private func adoptRecentTail(generation gen: Int) async {
         let installs = serverInstalls
+        guard paintsTheEndFirst else { return }
         guard
             let tail = try? await backend.recentTranscript(
                 for: sessionID, limit: Self.recentTailLimit),
@@ -1660,6 +1666,15 @@ public actor AgentConversation {
     private var pictureNeedsChecking: Bool {
         guard let pictureVerifiedAt else { return true }
         return now().timeIntervalSince(pictureVerifiedAt) >= Self.pictureCheckInterval
+    }
+
+    /// Whether this refresh shows the end of the conversation before it reads it. A chat with
+    /// nothing from the server yet, one whose transcript a read displaced, a chat being opened or
+    /// redialled, and the cases only the whole conversation can answer are all owed that paint.
+    /// A refresh that follows a record advance is not: the read it makes is the end already, and a
+    /// tail beside it is thirty records spent saying what the read is about to say.
+    private var paintsTheEndFirst: Bool {
+        !readFromServer || provisionalTail != nil || reopened || !endCanBeReadAlone
     }
 
     /// Reads the conversation, asking only for what is new when this device already holds it.
@@ -1936,6 +1951,7 @@ public actor AgentConversation {
             }
             let folded = restoreMessagesTheStreamIsWriting(from: preRefresh)
             loadedTranscript = true
+            reopened = false
             provisionalTail = nil
             serverInstalls += 1
             openingRetries = 0

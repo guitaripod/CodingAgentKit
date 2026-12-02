@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.77.1
+
+The end of a conversation is painted before a read that needs it, never beside every read.
+
+### Fixed
+- **The tail was asked for on every refresh, and it is thirty records.** `adoptRecentTail` painted the end before each read, which a chat opening on a slow link needs and which a refresh following a record advance does not — that read is the end already, and the tail beside it is thirty records spent saying what it is about to say. Ten record advances of a turn being written on a 4 MB conversation read **77 MB before this and 8 MB after**, one record per advance: on the 56 MB conversation that wrote 4.29 GB to an iPhone's flash in 26 minutes, that is a few kilobytes per ten seconds of a turn instead of the conversation and a tail.
+- **A refresh is not a reopen.** `reopened` says which one it is: a chat being opened or redialled paints the end first, and so do the cases only the whole conversation can answer, while a record advance, a stale nudge and a manual refresh read the end alone.
+
 ## 0.77.0
 
 A chat follows the conversation from where it stands, instead of reading the whole of it again.
