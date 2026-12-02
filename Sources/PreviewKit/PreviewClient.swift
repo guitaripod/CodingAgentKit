@@ -85,6 +85,11 @@ public struct PreviewClient: Sendable {
         _ = try await http.send(builder.request(.post, "/sessions/\(id)/appearance", body: body))
     }
 
+    public func setOrientation(_ id: String, _ value: String) async throws {
+        let body = try PreviewJSON.encoder.encode(OrientationRequest(value: value))
+        _ = try await http.send(builder.request(.post, "/sessions/\(id)/orientation", body: body))
+    }
+
     public func setContentSize(_ id: String, _ size: String) async throws {
         let body = try JSONEncoder().encode(["value": size])
         _ = try await http.send(builder.request(.post, "/sessions/\(id)/contentsize", body: body))
