@@ -48,7 +48,7 @@ private struct Watched {
         conversation = AgentConversation(backend: backend, sessionID: "mock", policy: fastPolicy)
         let conversation = conversation
         observer = Task {
-            if let clock { await conversation.useCompactionClock { clock.now } }
+            if let clock { await conversation.useClock { clock.now } }
             for await _ in await conversation.states() {}
         }
     }

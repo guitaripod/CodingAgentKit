@@ -192,6 +192,26 @@ public struct OpenCodeV2Client: Sendable {
         }
     }
 
+    /// The first records of the conversation, oldest first, asked for as one small page — the
+    /// cheapest question that says whether what a device holds still begins where the server's
+    /// conversation begins, and the whole walk `messages(sessionID:)` does is what it spares.
+    ///
+    /// A page rather than a record, because the first records of a conversation are not always
+    /// messages: a model switched before the first prompt is a record the transcript does not draw,
+    /// and the reader's first message is the one after it.
+    func openingMessages(sessionID: String, limit: Int) async throws -> [OC2Message] {
+        let page: OC2Page<OC2Message> = try decode(
+            await http.send(
+                builder.request(
+                    .get, "/api/session/\(sessionID)/message",
+                    query: [
+                        URLQueryItem(name: "limit", value: "\(limit)"),
+                        URLQueryItem(name: "order", value: "asc"),
+                    ]),
+                timeout: ConnectionPolicy.transcriptTimeout))
+        return page.data
+    }
+
     /// The first page names its order; every page after it names only the cursor, which carries
     /// the order inside it — the server refuses a cursor beside an order as a contradiction.
     static func messageQuery(cursor: String?) -> [URLQueryItem] {

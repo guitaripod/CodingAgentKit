@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.77.0
+
+A chat follows the conversation from where it stands, instead of reading the whole of it again.
+
+### Added
+- **`CodingAgentBackend.transcriptStillBegins(with:for:)`**, and `OpenCodeV2Backend`'s answer to it: whether the conversation the server holds still begins with the message this device holds first, asked for a page of the records at the start. A suffix read says what was written after the newest message and a tail says the end, so neither can notice a conversation rewritten above them — a compaction, a revert — and the whole read used to be the only thing that could find out, on a timer, whether anyone had asked. `OpenCodeV2Client.openingMessages` asks the message route for the first records in ascending order, and the answer is the first message the transcript draws among them, because a session's model is written before its first prompt and drawn nowhere.
+- **A read that did not begin at the conversation's first message carries what it learned about a turn the server left unfinished**, in `TranscriptSnapshot.sidecar` and in the `CutOffWatch` that `interruption(for:)` reads first. A turn that ended is decided by its own last record; a turn the server is still running cannot have been cut off at all, so a read that finds one says so without needing the prompt that opened it — which a read of a turn being written, beginning after that prompt by construction, could never find. A run of records that can do neither leaves no sidecar rather than claiming there is nothing to say.
+- **`OpenCodeV2Backend.interruption(for:)` asks the server whether the turn is running before it reads anything**, and settles a turn from the last sixty records when the prompt that opened it is inside them: the walk from the first message is only for a conversation whose last turn is older than that.
+
+### Changed
+- **A turn still being written is read from the record before it, not whole.** A newest message still being written is not an anchor — its parts keep arriving under the same id — so every record advance during a turn answered with the whole conversation: a 56 MB conversation was read 86 times in 26 minutes on an iPhone Air, 5.67 GB downloaded and 4.29 GB written to flash in the same window, which iOS reported as a disk-writes exception 85 times over the daily budget and which the phone spent the morning being hot about. What the server wrote after the newest message before the turn's is the turn as it stands, a handful of records that joins exactly; the end is spliced on when the server has written nothing of the turn yet, and the whole conversation is read only when neither can be joined.
+- **A record that moved, answered by an end that says nothing did, is read whole.** A message rewritten in place above the join — a shell that ended while the app was away, a seam written by a compaction nobody watched — moves the session's own record and appears nowhere in a suffix or a tail. That one case still falls back to the whole conversation, which is what the periodic read used to cover without being able to tell the difference.
+- **A picture nobody has checked against the beginning of the server's conversation for ten minutes is checked with that page of records**, not by reading the whole of it: `pictureVerifiedAt` replaces `lastFullReadAt` and is set by a whole read or by a check that passed, where a suffix or a tail read cannot set it because neither says anything about the messages above the join. A chat opened onto a cache whose beginning is still the server's first message now never reads the whole conversation at all.
+- **A partial read that found a message rewritten under its own id is installed.** A suffix or a tail read that came back with the same messages it already held used to be skipped on the count and the last id alone, which is right for messages that are only ever appended and wrong for the one being written: the record it read had the finished text and the chat kept the half of it that arrived on the stream.
+- **`useCompactionClock` is `useClock`**: the picture check is on the same clock, and a test moves time the same way for both.
+
+### Fixed
+- **opencode 1.x reads its transcript on the transcript timeout.** `messages(sessionID:)` went through `sendLarge` without one, so a thirteen-megabyte conversation was read against the thirty-second request deadline every other call uses instead of the five-minute one every other transcript read gets, and a slow link turned the read into a retry.
+
 ## 0.76.1
 
 A queued prompt that carries a file can be edited, and a finished compaction leaves its seam.

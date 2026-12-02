@@ -120,6 +120,12 @@ public struct OpenCodeBackend: FileBrowsingBackend, RestartableBackend, GitObser
         try await resolved().transcript(for: sessionID, after: messageID)
     }
 
+    public func transcriptStillBegins(with messageID: String, for sessionID: String) async throws
+        -> Bool?
+    {
+        try await resolved().transcriptStillBegins(with: messageID, for: sessionID)
+    }
+
     public func send(_ prompt: SendPrompt, to sessionID: String) async throws {
         try await resolved().send(prompt, to: sessionID)
     }

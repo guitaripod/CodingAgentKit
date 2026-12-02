@@ -251,26 +251,75 @@ public struct OpenCodeV2Backend: OpenCodeGeneration {
         let session = await record
         let waiting = await inbox
         let isRunning = await running.map { $0.contains(sessionID) }
+        let sidecar = await settledCutOff(
+            records, session: session, running: isRunning, waiting: waiting, sessionID: sessionID)
         return TranscriptSnapshot(
             messages: OpenCodeV2Mapping.transcript(records, startsMidway: true),
             status: isRunning.map { $0 ? .running : .idle },
             retry: isRunning == true ? OpenCodeV2Mapping.pendingRetry(records) : nil,
             revert: session?.revert.map(OpenCodeV2Mapping.revert),
-            queue: waiting.map(OpenCodeV2Mapping.queue))
+            queue: waiting.map(OpenCodeV2Mapping.queue),
+            sidecar: sidecar)
     }
 
     /// The end of the conversation and whether a turn is running, two small reads that go out
     /// together, for a client that already holds the beginning. The records are mapped as the
     /// tail of a transcript, which has had its first prompt already.
     public func recentTranscript(for sessionID: String, limit: Int) async throws -> TranscriptSnapshot? {
+        async let record = try? client.session(sessionID)
+        async let inbox = try? client.inbox(sessionID: sessionID)
         async let running = liveness()
         let records = try await client.recentMessages(sessionID: sessionID, limit: limit)
+        await compactions.record(OpenCodeV2Mapping.compactionInFlight(records), for: sessionID)
+        let session = await record
+        let waiting = await inbox
         let isRunning = await running.map { $0.contains(sessionID) }
+        let sidecar = await settledCutOff(
+            records, session: session, running: isRunning, waiting: waiting, sessionID: sessionID)
         return TranscriptSnapshot(
             messages: OpenCodeV2Mapping.transcript(records, startsMidway: true),
             status: isRunning.map { $0 ? .running : .idle },
-            retry: isRunning == true ? OpenCodeV2Mapping.pendingRetry(records) : nil)
+            retry: isRunning == true ? OpenCodeV2Mapping.pendingRetry(records) : nil,
+            sidecar: sidecar)
     }
+
+    /// What the records of a read that did not begin at the conversation's first message can say
+    /// about a turn the server left unfinished — recorded where ``interruption(for:)`` reaches it,
+    /// so a client that has just read the end of a conversation never reads the whole of it to ask
+    /// about a turn that read would have found nothing in.
+    ///
+    /// A read that cannot decide leaves no sidecar: a turn that ended is decided by its own last
+    /// record, but one that did not needs the prompt that opened it, which a run of records
+    /// starting below that prompt does not hold.
+    private func settledCutOff(
+        _ records: [OC2Message], session: OC2Session?, running: Bool?,
+        waiting: [OC2InboxItem]?, sessionID: String
+    ) async -> TranscriptSidecar? {
+        guard let running else { return nil }
+        guard !records.isEmpty else { return nil }
+        if !running, !OpenCodeV2Mapping.cutOffAnswerable(records) { return nil }
+        let turn = await settled(
+            Self.cutOff(records, session: session, running: running), sessionID, waiting: waiting)
+        await cutOffs.record(turn, for: sessionID)
+        return TranscriptSidecar(interruption: turn)
+    }
+
+    /// The first message the conversation draws, asked for by the records at its start so the
+    /// beginning can be checked without walking the conversation — which is what the whole read
+    /// used to be for. The records before that message are notes a transcript does not draw, so the
+    /// answer is the first one `transcript(_:)` keeps rather than the first record on the wire.
+    public func transcriptStillBegins(with messageID: String, for sessionID: String) async throws
+        -> Bool?
+    {
+        let opening = try await client.openingMessages(
+            sessionID: sessionID, limit: Self.openingCheck)
+        guard let first = OpenCodeV2Mapping.transcript(opening).first else { return nil }
+        return first.id == messageID
+    }
+
+    /// How many records are read to find the first message a conversation draws: a bound on the
+    /// notes that can precede it, not on anything a transcript holds.
+    static let openingCheck = 10
 
     /// A turn is only cut off when nothing on this server is running it and it has been silent
     /// long enough that no other process is writing it either. A managed server picks such a turn
@@ -290,17 +339,28 @@ public struct OpenCodeV2Backend: OpenCodeGeneration {
 
     public func interruption(for sessionID: String) async throws -> TurnInterruption? {
         if let held = await cutOffs.fresh(for: sessionID, within: 5) { return held }
-        async let record = try? client.session(sessionID)
-        let records = try await client.messages(sessionID: sessionID)
         let running = try await client.activeSessions()
+        let isRunning = running[sessionID].map(OpenCodeV2Mapping.isRunning) ?? false
+        guard !isRunning else {
+            await cutOffs.record(nil, for: sessionID)
+            return nil
+        }
+        async let record = try? client.session(sessionID)
+        let tail = try await client.recentMessages(sessionID: sessionID, limit: Self.cutOffTail)
+        let records =
+            OpenCodeV2Mapping.cutOffAnswerable(tail)
+            ? tail : try await client.messages(sessionID: sessionID)
         let turn = await settled(
-            Self.cutOff(
-                records, session: await record,
-                running: running[sessionID].map(OpenCodeV2Mapping.isRunning) ?? false),
-            sessionID)
+            Self.cutOff(records, session: await record, running: isRunning), sessionID)
         await cutOffs.record(turn, for: sessionID)
         return turn
     }
+
+    /// How many records are read to settle a turn the server may have left unfinished. A turn is a
+    /// prompt and what came of it, so its prompt is in the tail of a conversation that stopped in
+    /// the middle of one; a conversation whose last turn is older than this is read whole, because
+    /// the verdict has to be reached from the prompt that opened it.
+    static let cutOffTail = 60
 
     /// A cut-off turn somebody already let go is not an offer any more. The line saying so waits in
     /// the session's inbox until the next turn delivers it, so the inbox is asked, though only when

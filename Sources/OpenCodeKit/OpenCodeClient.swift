@@ -113,7 +113,10 @@ public struct OpenCodeClient: Sendable {
     }
 
     func messages(sessionID: String) async throws -> [OCMessageEnvelope] {
-        try decode(await http.sendLarge(builder.request(.get, "/session/\(sessionID)/message")))
+        try decode(
+            await http.sendLarge(
+                builder.request(.get, "/session/\(sessionID)/message"),
+                timeout: ConnectionPolicy.transcriptTimeout))
     }
 
     func promptAsync(sessionID: String, request: OCPromptRequest) async throws {

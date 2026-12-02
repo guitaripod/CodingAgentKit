@@ -1028,6 +1028,14 @@ public protocol CodingAgentBackend: Sendable {
     /// that apart from a conversation with nothing new in it except by asking.
     func transcript(for sessionID: String, after messageID: String) async throws
         -> TranscriptSnapshot?
+    /// Whether the conversation the server holds still begins with `messageID`, asked for the first
+    /// record alone rather than for the conversation. A suffix read and a tail read both say what
+    /// came after something, so neither can notice a conversation rewritten above what a device
+    /// holds; this is the cheap question that can, and the whole read is what a `false` — or a
+    /// backend that cannot say — leaves as the answer.
+    ///
+    /// Must be cheap — one record, not the transcript.
+    func transcriptStillBegins(with messageID: String, for sessionID: String) async throws -> Bool?
     /// Where the server's own record of this session stands right now, asked on a clock while the
     /// event stream is silent. It exists because silence on a stream is not evidence that nothing
     /// happened: opencode's bus is per-process, so a turn another process on that machine is
@@ -1332,6 +1340,10 @@ extension CodingAgentBackend {
 
     public func transcript(for sessionID: String, after messageID: String) async throws
         -> TranscriptSnapshot?
+    { nil }
+
+    public func transcriptStillBegins(with messageID: String, for sessionID: String) async throws
+        -> Bool?
     { nil }
 
     public func transcript(for sessionID: String) async throws -> TranscriptSnapshot {

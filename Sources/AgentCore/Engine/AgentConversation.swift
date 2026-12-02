@@ -30,10 +30,17 @@ public actor AgentConversation {
     /// read has nothing to add to the read's answer when the read got there first, and this is how
     /// it knows that the account it holds is no longer the newest one.
     private var serverInstalls = 0
-    /// When the whole conversation was last read from the server. Between those reads a chat asks
-    /// only for what is new, so this is what keeps a message that changed under its own id — a turn
-    /// read while it was being written — from staying wrong for the life of the conversation.
-    private var lastFullReadAt: Date?
+    /// When this conversation last proved that the picture it holds still begins where the
+    /// server's conversation begins — by reading the whole of it, or by asking for its first record
+    /// alone. A read that only appends to the end cannot prove that: it says nothing about the
+    /// messages above the join, which is exactly what a conversation rewritten by a compaction
+    /// changes and what a chat would otherwise carry wrong for the life of the conversation.
+    private var pictureVerifiedAt: Date?
+    /// Whether the server's own record of the session has moved since the last read. A record that
+    /// advanced, answered by a read whose end says nothing did, is a message rewritten above the
+    /// join — the one thing a suffix read and a tail read cannot see — and that read is answered
+    /// from the whole conversation instead.
+    private var recordAdvanced = false
     private var goal: SessionGoal?
     private var compaction: CompactionActivity?
     /// How many seams the transcript held when the running compaction began — the count its own
@@ -129,8 +136,9 @@ public actor AgentConversation {
     }
 
     /// Replaces the clock that decides whether a compaction report trails the finish of the one
-    /// before it, so a test can move time instead of waiting for it.
-    func useCompactionClock(_ clock: @escaping @Sendable () -> Date) {
+    /// before it and whether a picture of the conversation still needs checking against the server,
+    /// so a test can move time instead of waiting for it.
+    func useClock(_ clock: @escaping @Sendable () -> Date) {
         now = clock
     }
 
@@ -1293,6 +1301,7 @@ public actor AgentConversation {
         if let updatedAt = reading.updatedAt {
             if let seen = lastRecordSeen, updatedAt > seen {
                 lastRecordSeen = updatedAt
+                recordAdvanced = true
                 reread = true
             } else if !readFromServer, lastFailure?.retryable != false {
                 reread = true
@@ -1602,50 +1611,144 @@ public actor AgentConversation {
         return Array(held[...joint]) + suffix
     }
 
-    /// What a read answered: the server's own snapshot, and the conversation to install when the
-    /// answer was only the part after a message this device already held.
+    /// What a read answered: the server's own snapshot, the conversation to install when the
+    /// answer was only part of it, and whether the answer proved the picture still begins where the
+    /// server's conversation does.
     private struct TranscriptReading {
         var snapshot: TranscriptSnapshot
         var messages: [ChatMessage]?
+        var verifies = false
     }
 
-    /// How often a conversation reads the whole of itself however much of it this device holds.
-    private static let fullReadInterval: TimeInterval = 600
+    /// How often a conversation proves that the picture it holds still begins where the server's
+    /// conversation begins. A suffix read only says what was written after the newest message and a
+    /// tail only says the end, so neither can notice a conversation rewritten above them. The proof
+    /// is the conversation's first record, not the whole of it: on a long one the whole is the read
+    /// this exists to avoid.
+    private static let pictureCheckInterval: TimeInterval = 600
 
     /// The message a suffix read should continue from, or nil when what is held is not a prefix of
-    /// the server's conversation and the read has to be the whole of it.
+    /// the server's conversation and the read has to reach further back.
     ///
-    /// Only a transcript the server itself gave is a prefix: a cache seed, a tail painted ahead of
-    /// the read and a conversation with a revert standing on it are all pictures of part of the
-    /// conversation, and a compaction under way is rewriting what the prefix means. A newest
-    /// message still being written is not an anchor either — its parts keep arriving under the same
-    /// id, so nothing after it can be the whole of what changed.
+    /// Only a transcript the server itself gave is a prefix: a cache seed and a conversation with a
+    /// revert standing on it are pictures of part of the conversation, and a compaction under way is
+    /// rewriting what the prefix means. A newest message still being written is not an anchor
+    /// either — its parts keep arriving under the same id, so nothing after it can be the whole of
+    /// what changed — which is why a turn in flight is followed by its end rather than from its
+    /// anchor. A picture no read has checked against the beginning of the server's conversation for
+    /// ``pictureCheckInterval`` is not an anchor either, though its end can still be read.
     private func suffixAnchor(held: [ChatMessage]) -> String? {
         guard readFromServer, revert == nil, compaction?.isRunning != true,
             !recoveryRefreshInFlight,
             let newest = held.last, newest.completedAt != nil,
-            let lastFullReadAt, Date().timeIntervalSince(lastFullReadAt) < Self.fullReadInterval
+            let pictureVerifiedAt,
+            now().timeIntervalSince(pictureVerifiedAt) < Self.pictureCheckInterval
         else { return nil }
         return newest.id
+    }
+
+    /// Whether the end of the conversation may stand for this refresh. A standing revert, a
+    /// compaction under way and a recovery read are the cases only the whole conversation can say
+    /// what happened in, and they are the cases that ask for it. So is a chat holding nothing but
+    /// the end it was just painted with: that is a conversation whose beginning this device has
+    /// never had, and reading only its end again would keep every message above it unread.
+    private var endCanBeReadAlone: Bool {
+        revert == nil && compaction?.isRunning != true && !recoveryRefreshInFlight
+            && !reachedTerminal && provisionalTail == nil
+    }
+
+    private var pictureNeedsChecking: Bool {
+        guard let pictureVerifiedAt else { return true }
+        return now().timeIntervalSince(pictureVerifiedAt) >= Self.pictureCheckInterval
     }
 
     /// Reads the conversation, asking only for what is new when this device already holds it.
     ///
     /// A reopen, a reconnect and a record advance each used to walk the whole conversation from its
     /// first message — tens to hundreds of megabytes on a long one over a phone's link — to learn
-    /// that a turn had written two more. A chat holding a transcript the server itself gave it asks
-    /// from the newest message it has instead: one request, and an empty answer when nothing has
-    /// happened. Everything the suffix cannot account for is read whole, and so is the conversation
-    /// once a full read is older than ``fullReadInterval``.
+    /// that a turn had written two more, or that a turn being written had written one more part. A
+    /// chat holding a transcript the server itself gave it asks from the newest message it has
+    /// instead: one request, and an empty answer when nothing has happened. The newest message
+    /// itself is the one case a suffix cannot start at, and there the end is read and spliced onto
+    /// what is held, which costs a tail rather than a conversation. An anchor the server no longer
+    /// holds is the opposite case: the conversation was rewritten above what this device has, and
+    /// only the whole of it can say what it is now. So is a record that moved and an end that says
+    /// nothing did, and a beginning that no longer checks out.
     private func readTranscript(behind held: [ChatMessage]) async throws -> TranscriptReading {
-        guard let anchor = suffixAnchor(held: held) else {
-            return TranscriptReading(snapshot: try await backend.transcript(for: sessionID))
+        if let anchor = suffixAnchor(held: held) {
+            guard let suffix = try? await backend.transcript(for: sessionID, after: anchor),
+                let joined = Self.joining(suffix.messages, after: anchor, onto: held)
+            else {
+                return TranscriptReading(
+                    snapshot: try await backend.transcript(for: sessionID), verifies: true)
+            }
+            return TranscriptReading(snapshot: suffix, messages: joined)
         }
-        guard let suffix = try? await backend.transcript(for: sessionID, after: anchor),
+        if let read = await readTheEnd(behind: held) {
+            guard recordAdvanced, read.messages == held else { return read }
+            recordAdvanced = false
+            return TranscriptReading(
+                snapshot: try await backend.transcript(for: sessionID), verifies: true)
+        }
+        return TranscriptReading(
+            snapshot: try await backend.transcript(for: sessionID), verifies: true)
+    }
+
+    /// The end of the conversation, spliced onto what is held, when that is enough to bring the
+    /// chat up to date — and the one small read that proves the beginning of it is still the
+    /// server's, which is due whenever nothing has proved that for ``pictureCheckInterval``.
+    ///
+    /// A turn still being written is read from the record before it: what the server has of that
+    /// turn is what it wrote after a message this device holds, which is a handful of records and
+    /// joins exactly. Only a turn the server has written nothing of yet falls through to its end,
+    /// and a tail that does not begin on a message this device holds — more new messages than it
+    /// reads, or a conversation rewritten under the client — is left to the whole read, which is
+    /// the only thing that can say what the conversation is now.
+    ///
+    /// The beginning is checked after the end has been read, not before: a conversation rewritten
+    /// while both were out is then judged on the newest of what this device has, and the end it
+    /// just read is thrown away rather than kept under a check that was answered first.
+    private func readTheEnd(behind held: [ChatMessage]) async -> TranscriptReading? {
+        guard endCanBeReadAlone, let first = held.first?.id else { return nil }
+        let read: TranscriptReading?
+        if let turn = await readTheTurnBeingWritten(behind: held) {
+            read = turn
+        } else {
+            read = await readTheTail(behind: held)
+        }
+        guard let read else { return nil }
+        guard !pictureNeedsChecking else {
+            guard (try? await backend.transcriptStillBegins(with: first, for: sessionID)) == true
+            else { return nil }
+            return TranscriptReading(
+                snapshot: read.snapshot, messages: read.messages, verifies: true)
+        }
+        return read
+    }
+
+    /// The newest messages, spliced onto what is held, when the tail begins on a message this
+    /// device already has.
+    private func readTheTail(behind held: [ChatMessage]) async -> TranscriptReading? {
+        guard
+            let tail = try? await backend.recentTranscript(
+                for: sessionID, limit: Self.recentTailLimit),
+            !tail.messages.isEmpty, let joined = Self.splice(tail.messages, onto: held)
+        else { return nil }
+        return TranscriptReading(snapshot: tail, messages: joined)
+    }
+
+    /// What the server has of a turn that is still being written, read from the newest message
+    /// before it. A newest message still being written is not an anchor — its parts keep arriving
+    /// under the same id — but the record before it is, and everything the server wrote after that
+    /// one is that turn as it stands. Without this a streaming turn was the whole conversation,
+    /// read again every ten seconds of every turn.
+    private func readTheTurnBeingWritten(behind held: [ChatMessage]) async -> TranscriptReading? {
+        guard let anchor = held.last(where: { $0.completedAt != nil })?.id,
+            anchor != held.last?.id,
+            let suffix = try? await backend.transcript(for: sessionID, after: anchor),
+            !suffix.messages.isEmpty,
             let joined = Self.joining(suffix.messages, after: anchor, onto: held)
-        else {
-            return TranscriptReading(snapshot: try await backend.transcript(for: sessionID))
-        }
+        else { return nil }
         return TranscriptReading(snapshot: suffix, messages: joined)
     }
 
@@ -1804,6 +1907,7 @@ public actor AgentConversation {
             async let goalFetch = carried ? nil : fetchGoal()
             async let cutOffFetch = carried ? InterruptionReading.cannotSay : fetchInterruption()
             let read = try await readTranscript(behind: preRefresh)
+            recordAdvanced = false
             let snapshot = read.snapshot
             let compacting = try? await backend.runningCompaction(for: sessionID)
             let questions = await questionsFetch
@@ -1825,7 +1929,7 @@ public actor AgentConversation {
             let toInstall = read.messages ?? snapshot.messages
             let nothingNew =
                 read.messages != nil && toInstall.count == preRefresh.count
-                && toInstall.last?.id == preRefresh.last?.id
+                && toInstall.last?.id == preRefresh.last?.id && toInstall == preRefresh
             if !nothingNew {
                 installReducer(
                     MessageReducer(agentType: backend.agentType, messages: toInstall))
@@ -1835,12 +1939,14 @@ public actor AgentConversation {
             provisionalTail = nil
             serverInstalls += 1
             openingRetries = 0
-            if read.messages == nil { lastFullReadAt = Date() }
+            if read.verifies { pictureVerifiedAt = now() }
             deriveStatusFromTranscript(reported: snapshot.status)
             backgroundWork = snapshot.backgroundWork
             retry = status == .running ? snapshot.retry : nil
             revert = snapshot.revert
-            adoptChapters(snapshot.chapters ?? [], revision: snapshot.chaptersRevision)
+            if let chapters = snapshot.chapters {
+                adoptChapters(chapters, revision: snapshot.chaptersRevision)
+            }
             if let served = snapshot.queue { adoptQueue(served) }
             if capabilitiesSupportQuestions { pendingQuestions = questions }
             syncTranscriptQuestions()

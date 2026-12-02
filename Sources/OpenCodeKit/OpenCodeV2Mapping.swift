@@ -687,6 +687,21 @@ enum OpenCodeV2Mapping {
 
     private static let turnRecords: Set<String> = ["user", "assistant", "idle"]
 
+    /// Whether a run of records that does not begin at the conversation's first one can still say
+    /// whether the server left a turn unfinished. A turn that ended is decided by its own last
+    /// record alone; one that did not needs the prompt that opened it, which is why a run starting
+    /// below that prompt has to be answered from the whole conversation instead.
+    static func cutOffAnswerable(_ records: [OC2Message]) -> Bool {
+        guard let end = records.lastIndex(where: { turnRecords.contains($0.type) })
+        else { return false }
+        if records[end].type == "assistant", records[end].time?.completed != nil,
+            records[end].finish != "tool-calls"
+        {
+            return true
+        }
+        return records[...end].contains { $0.type == "user" }
+    }
+
     /// The line this app writes when somebody lets an interrupted turn go: hidden from the reader,
     /// telling the model what happened, and marking the turn as settled for every device.
     static func isDismissal(_ record: OC2Message) -> Bool {

@@ -100,6 +100,8 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         var transcriptReads = 0
         var servesRecentTranscript = false
         var recentReads = 0
+        var servesBeginningCheck = false
+        var beginningReads = 0
         var queues: [String: QueueSnapshot] = [:]
         var queuedPrompts: [String: EnqueuePrompt] = [:]
         var startedQueueIDs: Set<String> = []
@@ -290,6 +292,25 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
 
     /// How many reads of the end of a conversation have been made.
     public var recentTranscriptReads: Int { mutable.withLock { $0.recentReads } }
+
+    /// Whether the server can say which record its conversation begins with, the way opencode 2
+    /// can. Off by default, which is a server that cannot, and a conversation then has to read the
+    /// whole of itself to find out whether what it holds still begins where the server's does.
+    public func serveBeginningCheck(_ serves: Bool) {
+        mutable.withLock { $0.servesBeginningCheck = serves }
+    }
+
+    /// How many times the first record of a conversation has been asked for.
+    public var beginningCheckReads: Int { mutable.withLock { $0.beginningReads } }
+
+    public func transcriptStillBegins(with messageID: String, for sessionID: String) async throws
+        -> Bool?
+    {
+        guard mutable.withLock({ $0.servesBeginningCheck }) else { return nil }
+        mutable.withLock { $0.beginningReads += 1 }
+        let served = try await messages(for: sessionID)
+        return served.first?.id == messageID
+    }
 
     /// What a read of the compaction in flight answers, the way a server that can tell does.
     public func serveRunningCompaction(_ activity: CompactionActivity?) {

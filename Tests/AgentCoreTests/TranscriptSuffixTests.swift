@@ -118,7 +118,10 @@ private struct Watched {
 
     /// A newest message still being written is not a position to continue from: its parts keep
     /// arriving under the same id, so nothing the server lists after it is the whole of what moved.
-    @Test func aHalfWrittenNewestMessageIsReadWhole() async {
+    /// The record before it is a position, and what the server wrote after that one is the turn as
+    /// it stands — a handful of records, where reading the whole conversation is what a phone paid
+    /// for on every part that arrived.
+    @Test func aHalfWrittenNewestMessageIsReadFromTheRecordBeforeIt() async {
         let backend = MockBackend(agentType: .openCode, script: [], interactive: true)
         backend.serveInTranscriptOnly(message("u1", "prompt", at: 0), for: "mock")
         backend.serveInTranscriptOnly(
@@ -131,7 +134,8 @@ private struct Watched {
         try? await watched.conversation.refresh()
 
         #expect(await watched.becomes(within: 100) { $0.messages.last?.text == "finished writing" })
-        #expect(backend.suffixReadCount == 0)
+        #expect(backend.suffixReadCount == 1, "the turn was not read from the record before it")
+        #expect(backend.transcriptReadCount == 1, "a turn being written re-read the whole conversation")
         watched.observer.cancel()
     }
 }
