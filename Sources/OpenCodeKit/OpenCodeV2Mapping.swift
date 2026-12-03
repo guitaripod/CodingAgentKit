@@ -493,6 +493,13 @@ enum OpenCodeV2Mapping {
         var toolCount: Int
         var lastMessageID: String
         var endedAt: Date?
+        /// What the turn wrote, for a notice to quote — its error where it failed, its answer
+        /// otherwise.
+        var text: String?
+        /// The words that began it, for a notice to name the chat by.
+        var prompt: String?
+        /// How long the turn took, from the prompt's own stamp to the answer's end.
+        var duration: TimeInterval?
     }
 
     /// `raw` is the same tail before `transcript(_:)` drops its bookkeeping records — the trailing
@@ -507,8 +514,31 @@ enum OpenCodeV2Mapping {
             count += message.parts.filter(isToolPart).count
         }
         let ending = idleEnding(raw) ?? heuristicEnding(last)
+        let prompt = lastUserIndex.map { tail[$0] }.flatMap(prose)
         return WaitOutcome(
-            ending: ending, toolCount: toolCount, lastMessageID: last.id, endedAt: last.completedAt)
+            ending: ending, toolCount: toolCount, lastMessageID: last.id, endedAt: last.completedAt,
+            text: ending == .failed ? (last.error ?? prose(last)) : prose(last), prompt: prompt,
+            duration: last.duration ?? turnSpan(from: lastUserIndex.map { tail[$0] }, to: last))
+    }
+
+    /// What a message wrote, its reasoning left out: a notice quotes what the person would have
+    /// read, never the thinking that led to it.
+    private static func prose(_ message: ChatMessage) -> String? {
+        let text = message.parts.compactMap { part -> String? in
+            if case .text(let value) = part.kind { return value }
+            return nil
+        }.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
+    /// How long a turn took, counted only when both of its ends are on this tail: a prompt whose
+    /// stamp fell outside it would otherwise measure a turn against an earlier answer's clock.
+    private static func turnSpan(
+        from prompt: ChatMessage?, to answer: ChatMessage
+    ) -> TimeInterval? {
+        guard let prompt else { return nil }
+        let span = (answer.completedAt ?? answer.createdAt).timeIntervalSince(prompt.createdAt)
+        return span > 0 ? span : nil
     }
 
     /// The trailing `idle` record's own outcome, mapped by its name rather than guessed at —

@@ -101,11 +101,19 @@ public struct TurnWaitResult: Sendable, Equatable, Codable {
     /// work and nothing is running, carried or queued. Nil from a server that answered at the
     /// turn's end, whatever was asked.
     public var settled: Bool?
+    /// The turn's own last words, markdown and all — what a notice says under its lead. Absent
+    /// from a server that does not read its own transcript back, and from a turn that wrote none.
+    public var text: String?
+    /// The words that began the turn. A chat the server has not named yet is best told apart by
+    /// what its person asked it, and a client woken with only this answer has nothing else to name
+    /// it by.
+    public var prompt: String?
 
     public init(
         state: State, waited: Bool, ending: Ending? = nil, title: String? = nil,
         toolCount: Int? = nil, background: Int? = nil, duration: TimeInterval? = nil,
-        lastMessageID: String? = nil, endedAt: Date? = nil, settled: Bool? = nil
+        lastMessageID: String? = nil, endedAt: Date? = nil, settled: Bool? = nil,
+        text: String? = nil, prompt: String? = nil
     ) {
         self.state = state
         self.waited = waited
@@ -117,11 +125,13 @@ public struct TurnWaitResult: Sendable, Equatable, Codable {
         self.lastMessageID = lastMessageID
         self.endedAt = endedAt
         self.settled = settled
+        self.text = text
+        self.prompt = prompt
     }
 
     private enum CodingKeys: String, CodingKey {
         case state, waited, ending, title, toolCount, background, duration, lastMessageID, endedAt
-        case settled
+        case settled, text, prompt
     }
 
     public init(from decoder: Decoder) throws {
@@ -143,6 +153,8 @@ public struct TurnWaitResult: Sendable, Equatable, Codable {
         self.endedAt = try container.decodeIfPresent(String.self, forKey: .endedAt)
             .flatMap(TurnWaitDate.parse)
         self.settled = try container.decodeIfPresent(Bool.self, forKey: .settled)
+        self.text = try container.decodeIfPresent(String.self, forKey: .text)
+        self.prompt = try container.decodeIfPresent(String.self, forKey: .prompt)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -159,6 +171,8 @@ public struct TurnWaitResult: Sendable, Equatable, Codable {
             try container.encode(TurnWaitDate.format(endedAt), forKey: .endedAt)
         }
         try container.encodeIfPresent(settled, forKey: .settled)
+        try container.encodeIfPresent(text, forKey: .text)
+        try container.encodeIfPresent(prompt, forKey: .prompt)
     }
 }
 

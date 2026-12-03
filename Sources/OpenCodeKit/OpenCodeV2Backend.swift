@@ -865,27 +865,29 @@ extension OpenCodeV2Backend {
         guard status == 204 else {
             throw AgentError.http(status: status, body: String(data: body, encoding: .utf8) ?? "")
         }
+        let tail = (try? await client.recentMessages(
+            sessionID: sessionID, limit: Self.waitTailLimit)) ?? []
+        let outcome = OpenCodeV2Mapping.waitOutcome(
+            raw: tail, tail: OpenCodeV2Mapping.transcript(tail))
         if let forms = try? await client.pendingForms(sessionID: sessionID), !forms.isEmpty {
-            return TurnWaitResult(state: .needsYou, waited: true, ending: .question)
+            return TurnWaitResult(
+                state: .needsYou, waited: true, ending: .question, prompt: outcome?.prompt)
         }
         if let permissions = try? await client.pendingPermissions(sessionID: sessionID),
             !permissions.isEmpty
         {
-            return TurnWaitResult(state: .needsYou, waited: true, ending: .approval)
+            return TurnWaitResult(
+                state: .needsYou, waited: true, ending: .approval, prompt: outcome?.prompt)
         }
-        let tail = (try? await client.recentMessages(sessionID: sessionID, limit: Self.waitTailLimit))
-            ?? []
-        guard
-            let outcome = OpenCodeV2Mapping.waitOutcome(
-                raw: tail, tail: OpenCodeV2Mapping.transcript(tail))
-        else {
+        guard let outcome else {
             return TurnWaitResult(state: .ended, waited: true, ending: .finished)
         }
         let title = try? await client.session(sessionID).title
         return TurnWaitResult(
             state: .ended, waited: true, ending: outcome.ending, title: title,
-            toolCount: outcome.toolCount, lastMessageID: outcome.lastMessageID,
-            endedAt: outcome.endedAt)
+            toolCount: outcome.toolCount, duration: outcome.duration,
+            lastMessageID: outcome.lastMessageID, endedAt: outcome.endedAt,
+            text: outcome.text, prompt: outcome.prompt)
     }
 }
 

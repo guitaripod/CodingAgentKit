@@ -71,6 +71,24 @@ private let idleFailedTurn = #"""
         #expect(outcome.endedAt == Date(timeIntervalSince1970: 1_789_999_438.977))
     }
 
+    /// A notice quotes the answer and names a chat the server has not named yet by what was
+    /// asked, so the wait hands both over with the ending it reports.
+    @Test func aFinishedTurnCarriesItsAnswerAndItsPrompt() throws {
+        let raw = try records(finishedTurn)
+        let outcome = try #require(OpenCodeV2Mapping.waitOutcome(raw: raw, tail: OpenCodeV2Mapping.transcript(raw)))
+        #expect(outcome.text == "I saw that `/tmp/oc2a` is an empty directory.")
+        #expect(outcome.prompt?.hasPrefix("Run the shell command") == true)
+        #expect(abs((outcome.duration ?? 0) - 5.462) < 0.001)
+    }
+
+    /// The turn's own failure is what a person needs to read, not the prose it left behind before
+    /// the provider refused.
+    @Test func aFailedTurnCarriesTheServerErrorNotItsProse() throws {
+        let raw = try records(failedTurn)
+        let outcome = try #require(OpenCodeV2Mapping.waitOutcome(raw: raw, tail: OpenCodeV2Mapping.transcript(raw)))
+        #expect(outcome.text?.contains("blocked") == true)
+    }
+
     @Test func aProviderErrorIsFailed() throws {
         let raw = try records(failedTurn)
         let outcome = try #require(OpenCodeV2Mapping.waitOutcome(raw: raw, tail: OpenCodeV2Mapping.transcript(raw)))

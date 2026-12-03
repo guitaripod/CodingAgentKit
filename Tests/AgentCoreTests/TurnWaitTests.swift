@@ -55,6 +55,22 @@ private func decodeResult(_ json: String) throws -> TurnWaitResult {
         #expect(!result.waited)
     }
 
+    /// The words a notice quotes and the prompt it may name the chat by are additive: a bridge
+    /// that has never sent them still reads, and one that does has both handed over.
+    @Test func textAndPromptAreOptionalAndRoundTrip() throws {
+        let plain = try decodeResult("{\"state\":\"ended\",\"waited\":true,\"ending\":\"finished\"}")
+        #expect(plain.text == nil)
+        #expect(plain.prompt == nil)
+        let spoken = try decodeResult(
+            "{\"state\":\"ended\",\"waited\":true,\"ending\":\"finished\",\"text\":\"It is done.\",\"prompt\":\"Do it\"}"
+        )
+        #expect(spoken.text == "It is done.")
+        #expect(spoken.prompt == "Do it")
+        let again = try JSONCoding.decoder.decode(
+            TurnWaitResult.self, from: JSONCoding.encoder.encode(spoken))
+        #expect(again == spoken)
+    }
+
     @Test func endedAtParsesWithFractionalSeconds() throws {
         let result = try decodeResult(
             "{\"state\":\"ended\",\"waited\":true,\"endedAt\":\"2026-09-25T12:00:00.500Z\"}")
