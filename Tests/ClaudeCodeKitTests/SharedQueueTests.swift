@@ -216,6 +216,7 @@ private let itemJSON =
 
         #expect(backend.capabilities.supportsServerQueue)
         #expect(backend.capabilities.supportsQueueEdit)
+        #expect(backend.capabilities.supportsQueueEffortEdit)
     }
 
     @Test func aBridgeWithoutTheFieldStaysWithoutTheCapability() async throws {

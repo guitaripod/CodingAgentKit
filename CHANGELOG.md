@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.82.0
+
+A waiting message's level can be changed where it waits, and a client can tell where it can.
+
+### Added
+- **`BackendCapabilities.supportsQueueEffortEdit`**: whether a prompt the server holds in its queue keeps a reasoning level of its own that `editQueued(id:reasoningEffort:)` can still change. True for claude-bridge and omp-bridge wherever they keep the queue (both store an `effort` per item and take it on `PATCH /sessions/:id/queue/:item`, an empty string handing the item back to the session's level). False for opencode 2, whose inbox holds a prompt's words alone and keeps the level on the session.
+
 ## 0.81.0
 
 An app can run one command on the machine it talks to, a bridge says which conversation each of an older server's ids was, and a machine without Claude Code reads as what it is.

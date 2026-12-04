@@ -100,6 +100,11 @@ public struct BackendCapabilities: Sendable, Hashable {
     /// ``supportsServerQueue``; a backend that cannot cancel throws
     /// ``AgentError/unsupported(_:)`` from ``CodingAgentBackend/cancelQueued(sessionID:id:)``.
     public var supportsQueueEdit: Bool
+    /// Whether a queued prompt keeps a reasoning level of its own that can still be changed on
+    /// the server (``QueuedPromptEdit/reasoningEffort``). A server whose queue holds only words,
+    /// with the level a setting of the whole session, answers false: a level picked for one
+    /// waiting message there would be a level for every message after it.
+    public var supportsQueueEffortEdit: Bool
 
     public init(
         supportsFileBrowsing: Bool,
@@ -138,6 +143,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         supportsRevert: Bool = false,
         supportsServerQueue: Bool = false,
         supportsQueueEdit: Bool = false,
+        supportsQueueEffortEdit: Bool = false,
         supportsTerminals: Bool = false
     ) {
         self.supportsFileBrowsing = supportsFileBrowsing
@@ -176,6 +182,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         self.supportsRevert = supportsRevert
         self.supportsServerQueue = supportsServerQueue
         self.supportsQueueEdit = supportsQueueEdit
+        self.supportsQueueEffortEdit = supportsQueueEffortEdit
         self.supportsTerminals = supportsTerminals
     }
 }

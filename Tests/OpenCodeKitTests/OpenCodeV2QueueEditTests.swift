@@ -217,6 +217,7 @@ final class QueueEditServerProtocol: URLProtocol {
 
     @Test func theBackendSaysItsQueueCanBeEdited() {
         #expect(Self.backend().capabilities.supportsQueueEdit)
+        #expect(!Self.backend().capabilities.supportsQueueEffortEdit)
     }
 
     @Test func cancellingTakesThePromptOutAndAnswersTheQueue() async throws {
