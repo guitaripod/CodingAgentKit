@@ -74,6 +74,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
     struct Mutable {
         var chapters: [String: [ConversationChapter]] = [:]
         var chapterRevisions: [String: Int] = [:]
+        var heldPermissions: [String: [PermissionRequest]] = [:]
         var subscriptions = 0
         var sentPrompts: [SendPrompt] = []
         var backgroundStops: [String] = []
@@ -430,7 +431,14 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
             queue: capabilities.supportsServerQueue
                 ? mutable.withLock { $0.queues[sessionID] ?? .empty } : nil,
             chapters: mutable.withLock { $0.chapters[sessionID] },
-            chaptersRevision: mutable.withLock { $0.chapterRevisions[sessionID] ?? 0 })
+            chaptersRevision: mutable.withLock { $0.chapterRevisions[sessionID] ?? 0 },
+            permissions: mutable.withLock { $0.heldPermissions[sessionID] })
+    }
+
+    /// What the server holds as waiting on the person's leave, answered whole by the next read,
+    /// the way a bridge that keeps the list answers one. Nothing is said on the stream.
+    public func holdPermissions(_ permissions: [PermissionRequest], for sessionID: String) {
+        mutable.withLock { $0.heldPermissions[sessionID] = permissions }
     }
 
     /// How many times a conversation's events have been subscribed to, so a test can wait for a

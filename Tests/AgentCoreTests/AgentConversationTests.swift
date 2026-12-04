@@ -26,6 +26,26 @@ private func assistant(_ id: String, _ text: String) -> BackendEvent {
 }
 
 @Suite struct AgentConversationTests {
+    @Test func aReadSettlesWhatIsWaitingOnLeaveWhereTheServerAnswersIt() async throws {
+        let backend = MockBackend(agentType: .claudeCode, script: [])
+        let held = PermissionRequest(id: "held", sessionID: "s", title: "echo hi", toolName: "Bash")
+        backend.holdPermissions([held], for: "s")
+        let conversation = AgentConversation(backend: backend, sessionID: "s", policy: fastPolicy)
+
+        try await conversation.refresh()
+        #expect(await conversation.state.pendingPermissions == [held])
+
+        backend.holdPermissions([], for: "s")
+        try await conversation.refresh()
+        #expect(await conversation.state.pendingPermissions.isEmpty)
+
+        backend.holdPermissions([held], for: "s")
+        try await conversation.refresh()
+        try await conversation.respond(to: held, decision: .once)
+        try await conversation.refresh()
+        #expect(await conversation.state.pendingPermissions.isEmpty)
+    }
+
     @Test func foldsStatusPermissionAndMessagesIntoState() async {
         let permission = PermissionRequest(id: "perm1", sessionID: "s", toolName: "bash")
         let backend = MockBackend(

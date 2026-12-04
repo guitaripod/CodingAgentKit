@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.80.0
+
+What a hosted agent asks leave for is a card, a hosted agent's chat takes that agent's own commands, and a message can choose how an agent works.
+
+### Added
+- **`ClientFeatures.permissions`** (`permissions`): what a client declares to be handed the leave a hosted agent asks for (claude-bridge 1.46.0). A client that does not declare it is never left waiting on a card it cannot draw, because the bridge then gives the leave itself.
+- **Permission cards from a bridge.** `ClaudeCodeBackend` reads the bridge's `permissions` frame, always the whole list, as `BackendEvent.permission` for each ask that came and `.permissionResolved` for each that went (`BridgeEventDecoder.events(_:sessionID:)`), answers one with `respond(to:decision:)` (`POST /sessions/:id/permissions/:ask`; an ask nobody holds any more is no failure), and reports `supportsPermissions` from `permissions` in `/status`.
+- **`TranscriptSnapshot.permissions`**: what is waiting on leave, answered whole by the session read, so a conversation reopened or reconnected holds exactly the cards the server does. `AgentConversation` adopts it, leaving out an ask this device already answered.
+- **`CodingAgentBackend.availableCommands(directory:agentID:)`**: the slash commands of the agent a conversation is with (`GET /agents/:id/commands`). The default answers the server's own list, which is all a server with one agent has. `AgentCommand.Source.agent` marks them.
+- **`MachineAgent.modes`** and **`currentMode`**: the ways of working an agent offers (opencode's build and plan). `SendPrompt.agent` reaches a bridge as the message's `mode`.
+- `MockBackend.holdPermissions(_:for:)`.
+
 ## 0.79.0
 
 A bridge can show the conversations its hosted agents hold themselves, and a client can tell which those are.

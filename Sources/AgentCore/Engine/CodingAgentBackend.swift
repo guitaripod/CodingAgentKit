@@ -954,13 +954,17 @@ public struct TranscriptSnapshot: Sendable {
     /// The server's count of changes to ``chapters``, so a read that left before a newer list was
     /// announced and arrives after it is known to be older.
     public var chaptersRevision: Int
+    /// Everything the open turn's agent is waiting on the person's leave for, where the server
+    /// answers that in this same read: the whole list, empty when nothing is asked. `nil` from a
+    /// server that tells it only as events, which leaves what a client holds as it is.
+    public var permissions: [PermissionRequest]?
 
     public init(
         messages: [ChatMessage], status: BackendStatus? = nil,
         backgroundWork: BackgroundWork? = nil, retry: TurnRetry? = nil,
         revert: SessionRevert? = nil, queue: QueueSnapshot? = nil,
         sidecar: TranscriptSidecar? = nil, chapters: [ConversationChapter]? = nil,
-        chaptersRevision: Int = 0
+        chaptersRevision: Int = 0, permissions: [PermissionRequest]? = nil
     ) {
         self.messages = messages
         self.status = status
@@ -971,6 +975,7 @@ public struct TranscriptSnapshot: Sendable {
         self.sidecar = sidecar
         self.chapters = chapters
         self.chaptersRevision = chaptersRevision
+        self.permissions = permissions
     }
 }
 
@@ -1173,6 +1178,10 @@ public protocol CodingAgentBackend: Sendable {
     /// Slash commands this server will resolve — built-ins plus whatever the machine and the given
     /// worktree contribute. Empty when the backend can't enumerate them.
     func availableCommands(directory: String?) async throws -> [AgentCommand]
+    /// The slash commands a conversation takes: those of the agent it is with
+    /// (``AgentSession/agentID``) where the server hosts several, and the server's own for a
+    /// conversation with its own agent, which is all a server with one agent has.
+    func availableCommands(directory: String?, agentID: String?) async throws -> [AgentCommand]
     /// Runs a slash command in a session. Backends with a dedicated command API use it; the rest
     /// fall back to sending `/name arguments` as prompt text, which is how a CLI-backed agent
     /// resolves commands anyway. Either road carries the run's model, effort and agent: a command
@@ -1386,6 +1395,10 @@ extension CodingAgentBackend {
     }
 
     public func availableCommands(directory: String?) async throws -> [AgentCommand] { [] }
+
+    public func availableCommands(directory: String?, agentID: String?) async throws -> [AgentCommand] {
+        try await availableCommands(directory: directory)
+    }
 
     /// Prompt text is the universal fallback: an agent CLI resolves `/name args` from a plain
     /// prompt, so a backend only needs to override this if it has a first-class command endpoint.

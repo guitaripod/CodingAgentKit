@@ -15,6 +15,11 @@ public enum ClientFeatures {
     /// own. An app that also lists those chats from the agent's own server does not declare it,
     /// or every chat would be shown twice.
     public static let agentSessions = "agent-sessions"
+    /// The app draws a card for leave an agent asks for and answers it
+    /// (``CodingAgentBackend/respond(to:decision:)``), so a bridge may hold a hosted agent's
+    /// request for it. An app that draws none does not declare it, and the bridge gives the leave
+    /// itself rather than leave a turn waiting on a card nobody sees.
+    public static let permissions = "permissions"
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var names: [String] = []

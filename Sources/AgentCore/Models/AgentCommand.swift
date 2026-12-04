@@ -12,6 +12,8 @@ public struct AgentCommand: Sendable, Hashable, Codable, Identifiable {
         case plugin
         case mcp
         case skill
+        /// A command of an agent a bridge hosts, as the agent itself listed it.
+        case agent
         /// A custom command whose origin the server didn't classify.
         case custom
     }

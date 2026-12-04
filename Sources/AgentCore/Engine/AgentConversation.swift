@@ -1964,6 +1964,9 @@ public actor AgentConversation {
                 adoptChapters(chapters, revision: snapshot.chaptersRevision)
             }
             if let served = snapshot.queue { adoptQueue(served) }
+            if let asked = snapshot.permissions {
+                pendingPermissions = asked.filter { !resolvedPermissionIDs.contains($0.id) }
+            }
             if capabilitiesSupportQuestions { pendingQuestions = questions }
             syncTranscriptQuestions()
             if backend.capabilities.supportsGoals { self.goal = goal }

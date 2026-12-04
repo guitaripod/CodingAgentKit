@@ -323,6 +323,10 @@ public struct MachineAgent: Codable, Sendable, Hashable, Identifiable {
     public var models: [Choice]
     public var currentModel: String?
     public var efforts: [Choice]
+    /// The ways of working the agent offers a conversation (opencode's build and plan), and the
+    /// one a new conversation starts in. Empty for an agent with one way only.
+    public var modes: [Choice]
+    public var currentMode: String?
     public var keys: [Key]
     public var signIn: [SignInMethod]
     public var brain: Brain?
@@ -336,7 +340,8 @@ public struct MachineAgent: Codable, Sendable, Hashable, Identifiable {
         id: String, name: String, version: String? = nil, description: String? = nil,
         icon: String? = nil, website: String? = nil, source: String, added: Bool, state: State,
         runtime: String? = nil, failure: String? = nil, models: [Choice] = [],
-        currentModel: String? = nil, efforts: [Choice] = [], keys: [Key] = [],
+        currentModel: String? = nil, efforts: [Choice] = [], modes: [Choice] = [],
+        currentMode: String? = nil, keys: [Key] = [],
         signIn: [SignInMethod] = [], brain: Brain? = nil, brainStyle: String? = nil,
         distribution: String? = nil, checkedAt: Date? = nil
     ) {
@@ -354,6 +359,8 @@ public struct MachineAgent: Codable, Sendable, Hashable, Identifiable {
         self.models = models
         self.currentModel = currentModel
         self.efforts = efforts
+        self.modes = modes
+        self.currentMode = currentMode
         self.keys = keys
         self.signIn = signIn
         self.brain = brain
@@ -379,6 +386,8 @@ public struct MachineAgent: Codable, Sendable, Hashable, Identifiable {
         models = try container.decodeIfPresent([Choice].self, forKey: .models) ?? []
         currentModel = try container.decodeIfPresent(String.self, forKey: .currentModel)
         efforts = try container.decodeIfPresent([Choice].self, forKey: .efforts) ?? []
+        modes = try container.decodeIfPresent([Choice].self, forKey: .modes) ?? []
+        currentMode = try container.decodeIfPresent(String.self, forKey: .currentMode)
         keys = try container.decodeIfPresent([Key].self, forKey: .keys) ?? []
         signIn = try container.decodeIfPresent([SignInMethod].self, forKey: .signIn) ?? []
         brain = try container.decodeIfPresent(Brain.self, forKey: .brain)

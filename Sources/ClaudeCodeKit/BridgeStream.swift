@@ -371,10 +371,11 @@ actor BridgeStream {
                 let innerJSON = String(data: innerData, encoding: .utf8)
             else { return }
             var decoder = sessionDecoders[sessionID] ?? BridgeEventDecoder()
-            let event = decoder.decode(SSEvent(id: nil, type: nil, data: innerJSON))
+            let events = decoder.events(SSEvent(id: nil, type: nil, data: innerJSON), sessionID: sessionID)
             sessionDecoders[sessionID] = decoder
-            guard let event else { return }
-            for continuation in subs.values { continuation.yield(event) }
+            for event in events {
+                for continuation in subs.values { continuation.yield(event) }
+            }
         case "list.upsert":
             guard let data = try? JSONSerialization.data(withJSONObject: object),
                 let summary = try? BridgeCoding.decoder.decode(BRSummary.self, from: data)

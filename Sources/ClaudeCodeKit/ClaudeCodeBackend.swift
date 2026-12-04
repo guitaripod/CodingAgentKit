@@ -14,6 +14,7 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
         value.supportsSchedules = machineFacts.keepsSchedules
         value.supportsMachineAgents = machineFacts.hostsAgents
         value.listsAgentSessions = machineFacts.listsAgentSessions
+        value.supportsPermissions = machineFacts.holdsPermissions
         value.supportsExperts = agentType == .claudeCode && machineFacts.keepsExperts
         value.supportsTerminals = machineFacts.holdsTerminals
         value.transcriptCarriesSidecar = detailSupport.isSupported
@@ -137,7 +138,8 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
         machineFacts.record(
             schedules: (status.schedules ?? 0) >= 1, agents: (status.agents ?? 0) >= 1,
             experts: (status.experts ?? 0) >= 1, terminals: (status.terminals ?? 0) >= 1,
-            agentSessions: (status.agentSessions ?? 0) >= 1)
+            agentSessions: (status.agentSessions ?? 0) >= 1,
+            permissions: (status.permissions ?? 0) >= 1)
         return ServerHealth(healthy: true, version: status.version, access: status.access)
     }
 
@@ -303,7 +305,10 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
                         goal: session.goal?.goal, interruption: session.interruption?.interruption)
                     : nil,
                 chapters: session.chapters?.compactMap(\.value),
-                chaptersRevision: session.chaptersRevision ?? 0)
+                chaptersRevision: session.chaptersRevision ?? 0,
+                permissions: machineFacts.holdsPermissions
+                    ? (session.permissions ?? []).compactMap(\.value).map { $0.request(sessionID: sessionID) }
+                    : nil)
             transcripts.hold(sessionID, etag: etag, snapshot: snapshot, bytes: data.count)
             return snapshot
         }
@@ -332,10 +337,35 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
     /// than an error — the app then shows only its own actions.
     public func availableCommands(directory: String?) async throws -> [AgentCommand] {
         let query = directory.map { [URLQueryItem(name: "directory", value: $0)] } ?? []
-        guard let data = try? await http.send(builder.request(.get, "/commands", query: query)),
+        return await commands(try? builder.request(.get, "/commands", query: query))
+    }
+
+    /// A hosted agent's conversation takes the agent's own commands (`GET /agents/:id/commands`,
+    /// claude-bridge 1.46.0), never Claude Code's. A bridge older than the route answers 404,
+    /// which reads as none.
+    public func availableCommands(directory: String?, agentID: String?) async throws -> [AgentCommand] {
+        guard let agentID, !agentID.isEmpty else { return try await availableCommands(directory: directory) }
+        return await commands(try? builder.request(.get, "/agents/\(agentID)/commands"))
+    }
+
+    private func commands(_ request: URLRequest?) async -> [AgentCommand] {
+        guard let request, let data = try? await http.send(request),
             let commands = try? BridgeCoding.decoder.decode([BRLenient<AgentCommand>].self, from: data)
         else { return [] }
         return commands.compactMap(\.value)
+    }
+
+    /// Answers leave a hosted agent asked for (claude-bridge 1.46.0). An ask the bridge no longer
+    /// holds was answered from another device or ended with its turn, and is answered either way.
+    public func respond(to permission: PermissionRequest, decision: PermissionDecision) async throws {
+        let body = try BridgeCoding.encoder.encode(BRPermissionAnswer(decision: decision.rawValue))
+        do {
+            _ = try await http.send(
+                builder.request(
+                    .post, "/sessions/\(permission.sessionID)/permissions/\(permission.id)", body: body))
+        } catch AgentError.http(let status, let reply) where status == 404 && reply.contains("asking") {
+            return
+        }
     }
 
     /// The bridge reads the CLI's own transcripts, which are already on disk and already the truth
@@ -412,7 +442,7 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
         let body = try BridgeCoding.encoder.encode(
             BRSend(
                 text: prompt.text, model: prompt.model.map(wireModel), effort: prompt.reasoningEffort,
-                attachments: attachments.isEmpty ? nil : attachments))
+                mode: prompt.agent, attachments: attachments.isEmpty ? nil : attachments))
         _ = try await http.send(
             builder.request(.post, "/sessions/\(sessionID)/message", body: body))
     }
@@ -508,7 +538,7 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
             // is connected.
             for try await sse in stream {
                 continuation.yield(.attached)
-                if let event = decoder.decode(sse) { continuation.yield(event) }
+                for event in decoder.events(sse, sessionID: sessionID) { continuation.yield(event) }
             }
             continuation.finish()
         } catch {
@@ -849,6 +879,8 @@ struct BRSession: Decodable {
     /// client cannot read is left out rather than losing the rest.
     let chapters: [BRLenient<ConversationChapter>]?
     let chaptersRevision: Int?
+    /// What the open turn's agent is waiting on the person's leave for; absent when nothing is.
+    let permissions: [BRLenient<BRPermissionAsk>]?
 
     func session(agentType: AgentType) -> AgentSession {
         let named = BridgeModelName.split(model, agentType: agentType)
@@ -1196,10 +1228,27 @@ struct BRMarksLookupAnswer: Decodable {
     let marks: [String: Mark]
 }
 
+/// Leave a hosted agent asked for, as the bridge holds it.
+struct BRPermissionAsk: Decodable {
+    let id: String
+    let title: String?
+    let tool: String?
+
+    func request(sessionID: String) -> PermissionRequest {
+        PermissionRequest(id: id, sessionID: sessionID, title: title, toolName: tool)
+    }
+}
+
+struct BRPermissionAnswer: Encodable {
+    let decision: String
+}
+
 struct BRSend: Encodable {
     let text: String
     let model: String?
     let effort: String?
+    /// The way of working a hosted agent's conversation goes on in (opencode's `plan`, `build`).
+    let mode: String?
     let attachments: [BRSendAttachment]?
 }
 
@@ -1272,9 +1321,34 @@ extension ClaudeCodeBackend: SessionListStreaming, SubagentStreaming {
 
 public struct BridgeEventDecoder {
     public let agentType: AgentType
+    /// The asks for leave last heard of, so the next whole list reads as the ones that came and
+    /// the ones that went.
+    private var heldAsks: [String] = []
 
     public init(agentType: AgentType = .claudeCode) {
         self.agentType = agentType
+    }
+
+    /// Everything one frame says. A frame is one event, except the list of what an agent waits
+    /// on the person's leave for (`permissions`, always whole): that is told as each ask that
+    /// appeared and each that is no longer asked.
+    public mutating func events(_ event: SSEvent, sessionID: String) -> [BackendEvent] {
+        guard let asks = Self.permissionAsks(in: event) else { return decode(event).map { [$0] } ?? [] }
+        let known = Set(heldAsks)
+        let asked = Set(asks.map(\.id))
+        heldAsks = asks.map(\.id)
+        return known.subtracting(asked).sorted().map { .permissionResolved(requestID: $0) }
+            + asks.filter { !known.contains($0.id) }.map { .permission($0.request(sessionID: sessionID)) }
+    }
+
+    private static func permissionAsks(in event: SSEvent) -> [BRPermissionAsk]? {
+        guard event.data.contains("\"permissions\""), let data = event.data.data(using: .utf8),
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            object["type"] as? String == "permissions", let raw = object["permissions"] as? [Any],
+            let list = try? JSONSerialization.data(withJSONObject: raw),
+            let asks = try? BridgeCoding.decoder.decode([BRLenient<BRPermissionAsk>].self, from: list)
+        else { return nil }
+        return asks.compactMap(\.value)
     }
 
     public mutating func decode(_ event: SSEvent) -> BackendEvent? {
@@ -1502,6 +1576,9 @@ struct BRStatus: Decodable {
     /// The version of the listing of the conversations the hosted agents hold themselves, absent
     /// on a bridge that lists only its own.
     let agentSessions: Int?
+    /// The version of the cards a bridge holds for leave a hosted agent asks for, absent on a
+    /// bridge that gives every leave itself.
+    let permissions: Int?
     /// The version of the experts a machine keeps, absent on a bridge that keeps none.
     let experts: Int?
     /// The version of the terminals a bridge holds for its clients, absent on a bridge that holds
