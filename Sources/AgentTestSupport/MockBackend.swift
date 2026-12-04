@@ -1,6 +1,5 @@
 import AgentCore
 import Foundation
-import OpenCodeKit
 import Synchronization
 
 #if canImport(FoundationNetworking)
@@ -53,6 +52,9 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
     /// What asking after the server's health throws, for a server that is not there, or one that
     /// wants a password it was not given.
     private let healthFailure: AgentError?
+    /// How long the server takes to say how it is: a machine that is asleep or out of reach
+    /// answers nothing until a request gives up, and whoever asked must not wait that long.
+    private let healthDelay: Duration?
     private let quota: UsageQuota?
     private let analytics: UsageAnalyticsReport?
     private let additionalQuotas: [UsageQuota]
@@ -148,6 +150,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         reasoningEffortOptions: [String] = [],
         health: ServerHealth = ServerHealth(healthy: true, version: "mock"),
         healthFailure: AgentError? = nil,
+        healthDelay: Duration? = nil,
         capabilities: BackendCapabilities? = nil,
         quota: UsageQuota? = nil,
         additionalQuotas: [UsageQuota] = [],
@@ -195,6 +198,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         self.effortOptions = reasoningEffortOptions
         self.serverHealth = health
         self.healthFailure = healthFailure
+        self.healthDelay = healthDelay
         self.quota = quota
         self.additionalQuotas = additionalQuotas
         self.usage = sessionUsage
@@ -366,6 +370,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
     ]
 
     public func health() async throws -> ServerHealth {
+        if let healthDelay { try await Task.sleep(for: healthDelay) }
         if let healthFailure { throw healthFailure }
         return serverHealth
     }
@@ -1184,22 +1189,6 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
             return MockScriptStep(event, delay: step.delay)
         }
     }
-}
-
-extension MockBackend {
-    /// Builds a backend that replays recorded opencode `/event` SSE `data:` payloads through the real decoder.
-    public static func replayingOpenCode(
-        _ dataPayloads: [String],
-        sessionID: String,
-        delay: Duration = .milliseconds(10)
-    ) -> MockBackend {
-        let events = dataPayloads.compactMap {
-            OpenCodeEventDecoder.decode(SSEvent(id: nil, type: nil, data: $0), sessionID: sessionID)
-        }
-        return MockBackend(
-            agentType: .openCode, script: events.map { MockScriptStep($0, delay: delay) })
-    }
-
 }
 
 /// The mock hands out no tickets, so a client plays what it names through the fallback every

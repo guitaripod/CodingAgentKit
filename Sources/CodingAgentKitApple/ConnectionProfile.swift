@@ -1,7 +1,7 @@
 import AgentCore
-import ClaudeCodeKit
+import BridgeKit
+import FormerServerKit
 import Foundation
-import OpenCodeKit
 
 public struct ConnectionProfile: Sendable, Hashable, Codable, Identifiable {
     public var id: String
@@ -51,27 +51,42 @@ public struct ConnectionProfile: Sendable, Hashable, Codable, Identifiable {
         return components.url ?? url
     }
 
+    /// Whether the entry still names a server an agent had of its own (`opencode serve`,
+    /// omp-bridge) instead of the bridge of its machine. Such an entry is never connected: it
+    /// waits for the move onto the bridge, which asks ``formerServer(password:policy:)`` of it.
+    public var isFormer: Bool { backend != .claudeCode }
+
+    /// The connection to the bridge this entry names, nil for an entry that still names a former
+    /// server.
+    ///
     /// - Parameter features: what this one connection says the app can show, in place of what
     ///   the app declared for the server (``ServerConfig/features``).
     public func makeBackend(
         password: String?,
         policy: ConnectionPolicy = .default,
         features: [String]? = nil
-    ) -> any CodingAgentBackend {
-        let name: String
+    ) -> (any CodingAgentBackend)? {
+        guard !isFormer else { return nil }
+        return BridgeBackend(
+            config: ServerConfig(
+                baseURL: baseURL,
+                credentials: password.map { BasicCredentials(username: "claude", password: $0) },
+                policy: policy, features: features))
+    }
+
+    /// The server this entry names, as the move reads it. Nil for an entry that names a bridge.
+    public func formerServer(password: String?, policy: ConnectionPolicy = .default) -> (any FormerServer)? {
         switch backend {
-        case .openCode: name = username
-        case .claudeCode: name = "claude"
-        case .omp: name = "omp"
-        }
-        let config = ServerConfig(
-            baseURL: baseURL,
-            credentials: password.map { BasicCredentials(username: name, password: $0) },
-            policy: policy, features: features)
-        switch backend {
-        case .openCode: return OpenCodeBackend(config: config)
-        case .claudeCode: return ClaudeCodeBackend(config: config)
-        case .omp: return ClaudeCodeBackend(config: config, agentType: .omp)
+        case .claudeCode:
+            return nil
+        case .openCode:
+            let credentials = password.map { BasicCredentials(username: username, password: $0) }
+            return FormerOpencodeServer(
+                config: ServerConfig(baseURL: baseURL, credentials: credentials, policy: policy))
+        case .omp:
+            let credentials = password.map { BasicCredentials(username: "omp", password: $0) }
+            return DialectFormerServer(
+                BridgeBackend(config: ServerConfig(baseURL: baseURL, credentials: credentials, policy: policy)))
         }
     }
 }

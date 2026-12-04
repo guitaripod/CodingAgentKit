@@ -6,8 +6,8 @@ import Testing
 
 @Suite struct MockBackendTurnWaitTests {
     @Test func unsupportedMockOffersNoRequest() async throws {
-        let backend = MockBackend(turnWaitSupport: .unavailable(.generation))
-        #expect(await backend.turnWaitSupport() == .unavailable(.generation))
+        let backend = MockBackend(turnWaitSupport: .unavailable)
+        #expect(await backend.turnWaitSupport() == .unavailable)
         #expect(try await backend.turnWaitRequest(for: "mock") == nil)
     }
 

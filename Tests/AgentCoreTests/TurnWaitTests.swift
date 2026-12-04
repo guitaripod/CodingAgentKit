@@ -136,7 +136,7 @@ private func decodeResult(_ json: String) throws -> TurnWaitResult {
 
     @Test func aBackendWithNoOverrideReportsUnavailable() async {
         let backend = SilentBackend()
-        #expect(await backend.turnWaitSupport() == .unavailable(.none))
+        #expect(await backend.turnWaitSupport() == .unavailable)
     }
 
     @Test func aBackendWithNoOverrideThrowsOnAResult() async {

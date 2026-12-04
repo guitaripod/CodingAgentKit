@@ -1,13 +1,13 @@
 import Foundation
 @_exported import TerminalWire
 
-/// A backend whose server holds shells for its clients.
+/// A server that holds shells for its clients.
 ///
 /// The shell lives on the machine the agent works on, in the folder the agent works in, and
 /// belongs to the server: closing the app, losing the connection or picking up another device
 /// leaves it running, and coming back finds it as it was. That is also the only shape that works
 /// for a client that may not start a process of its own, such as a sandboxed app or a phone.
-public protocol TerminalHostingBackend: CodingAgentBackend {
+public protocol TerminalHost: Sendable {
     func terminals() async throws -> [TerminalInfo]
     func openTerminal(_ request: TerminalOpenRequest) async throws -> TerminalInfo
     /// The server's reading of one terminal, nil when it holds no such terminal.
@@ -19,6 +19,9 @@ public protocol TerminalHostingBackend: CodingAgentBackend {
     func resizeTerminal(_ id: String, cols: Int, rows: Int) async throws
     func closeTerminal(_ id: String) async throws
 }
+
+/// A backend whose server is a ``TerminalHost``.
+public protocol TerminalHostingBackend: CodingAgentBackend, TerminalHost {}
 
 /// One client's hold on one terminal.
 ///
@@ -51,7 +54,7 @@ public actor TerminalLink {
     public nonisolated let id: String
     public nonisolated let events: AsyncStream<Event>
 
-    private let backend: any TerminalHostingBackend
+    private let backend: any TerminalHost
     private let continuation: AsyncStream<Event>.Continuation
     private var offset: UInt64?
     private var reader: Task<Void, Never>?
@@ -67,7 +70,7 @@ public actor TerminalLink {
 
     /// - Parameter offset: where this client's screen already stands, for a client that kept its
     ///   screen across a break. Nil for a client with an empty screen.
-    public init(backend: any TerminalHostingBackend, id: String, from offset: UInt64? = nil) {
+    public init(backend: any TerminalHost, id: String, from offset: UInt64? = nil) {
         self.backend = backend
         self.id = id
         self.offset = offset

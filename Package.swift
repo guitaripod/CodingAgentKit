@@ -31,8 +31,8 @@ let package = Package(
     products: [
         .library(name: "CodingAgentKit", targets: ["CodingAgentKit"]),
         .library(name: "AgentCore", targets: ["AgentCore"]),
-        .library(name: "OpenCodeKit", targets: ["OpenCodeKit"]),
-        .library(name: "ClaudeCodeKit", targets: ["ClaudeCodeKit"]),
+        .library(name: "BridgeKit", targets: ["BridgeKit"]),
+        .library(name: "FormerServerKit", targets: ["FormerServerKit"]),
         .library(name: "DelegateKit", targets: ["DelegateKit"]),
         .library(name: "PreviewKit", targets: ["PreviewKit"]),
         .library(name: "VoiceKit", targets: ["VoiceKit"]),
@@ -75,7 +75,7 @@ let package = Package(
             swiftSettings: strict
         ),
         .target(
-            name: "OpenCodeKit",
+            name: "FormerServerKit",
             dependencies: [
                 "AgentCore",
                 .product(
@@ -92,7 +92,7 @@ let package = Package(
             swiftSettings: strict
         ),
         .target(
-            name: "ClaudeCodeKit",
+            name: "BridgeKit",
             dependencies: ["AgentCore"],
             swiftSettings: strict
         ),
@@ -121,19 +121,19 @@ let package = Package(
         .target(
             name: "CodingAgentKit",
             dependencies: [
-                "AgentCore", "OpenCodeKit", "ClaudeCodeKit", "DelegateKit", "PreviewKit", "VoiceKit", "SetupKit",
+                "AgentCore", "BridgeKit", "FormerServerKit", "DelegateKit", "PreviewKit", "VoiceKit", "SetupKit",
                 "PairingKit",
             ],
             swiftSettings: strict
         ),
         .target(
             name: "AgentTestSupport",
-            dependencies: ["AgentCore", "OpenCodeKit", "ClaudeCodeKit"],
+            dependencies: ["AgentCore", "BridgeKit"],
             swiftSettings: strict
         ),
         .target(
             name: "CodingAgentKitApple",
-            dependencies: ["AgentCore", "OpenCodeKit", "ClaudeCodeKit"],
+            dependencies: ["AgentCore", "BridgeKit", "FormerServerKit"],
             swiftSettings: strict
         ),
         .executableTarget(
@@ -156,9 +156,9 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
-            name: "OpenCodeKitTests",
+            name: "FormerServerKitTests",
             dependencies: [
-                "OpenCodeKit",
+                "FormerServerKit",
                 .product(
                     name: "NIOEmbedded", package: "swift-nio", condition: .when(platforms: [.linux])),
                 .product(
@@ -169,8 +169,8 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
-            name: "ClaudeCodeKitTests",
-            dependencies: ["ClaudeCodeKit"],
+            name: "BridgeKitTests",
+            dependencies: ["BridgeKit"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(

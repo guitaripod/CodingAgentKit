@@ -119,10 +119,11 @@
             try keychain.value(for: id)
         }
 
+        /// Nil for an entry that still names a former server (``ConnectionProfile/isFormer``).
         public func makeBackend(
             _ profile: ConnectionProfile,
             policy: ConnectionPolicy = .default
-        ) throws -> any CodingAgentBackend {
+        ) throws -> (any CodingAgentBackend)? {
             profile.makeBackend(password: try password(for: profile.id), policy: policy)
         }
 

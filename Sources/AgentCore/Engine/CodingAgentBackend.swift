@@ -1193,11 +1193,6 @@ public protocol CodingAgentBackend: Sendable {
     /// marks, which leaves them on the device; a server that does keep them weighs each field by
     /// ``SessionMarkChange/at`` against what it already holds.
     func setSessionMarks(_ sessionID: String, _ change: SessionMarkChange) async throws
-    /// The last looks this server keeps for conversations by id, whichever agent on its machine
-    /// holds them: an opencode server keeps no marks, so the bridge beside it keeps them, and
-    /// every client reads one answer. An id it holds nothing for is absent. Throws
-    /// ``AgentError/unsupported(_:)`` on a backend that keeps none for others.
-    func readMarks(of sessionIDs: [String]) async throws -> [String: Date]
     /// Slash commands this server will resolve — built-ins plus whatever the machine and the given
     /// worktree contribute. Empty when the backend can't enumerate them.
     func availableCommands(directory: String?) async throws -> [AgentCommand]
@@ -1407,10 +1402,6 @@ extension CodingAgentBackend {
 
     public func setSessionMarks(_ sessionID: String, _ change: SessionMarkChange) async throws {
         throw AgentError.unsupported("session marks")
-    }
-
-    public func readMarks(of sessionIDs: [String]) async throws -> [String: Date] {
-        throw AgentError.unsupported("read marks for other agents")
     }
 
     public func renameSession(_ sessionID: String, title: String) async throws {

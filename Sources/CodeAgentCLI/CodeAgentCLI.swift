@@ -6,10 +6,10 @@ import Foundation
 struct CodeAgent: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "codeagent",
-        abstract: "Cross-platform CLI for opencode and Claude Code over HTTP + SSE.",
+        abstract: "Cross-platform CLI for a claude-bridge and the agents it hosts, over HTTP and SSE.",
         subcommands: [
-            Health.self, Discover.self, Sessions.self, New.self, Send.self, Stream.self, Diff.self,
-            Files.self, Find.self, Providers.self,
+            Health.self, Discover.self, Sessions.self, New.self, Send.self, Stream.self, Files.self,
+            Find.self, Providers.self,
         ]
     )
 }
@@ -57,8 +57,8 @@ struct Send: AsyncParsableCommand {
     @OptionGroup var connection: ConnectionOptions
     @Argument(help: "Session id.") var session: String
     @Argument(help: "Prompt text.") var prompt: String
-    @Option(name: .long, help: "Model as providerID/modelID (opencode only).") var model: String?
-    @Option(name: .long, help: "Attach a file to the prompt (repeatable, opencode only).")
+    @Option(name: .long, help: "Model as providerID/modelID.") var model: String?
+    @Option(name: .long, help: "Attach a file to the prompt (repeatable).")
     var attach: [String] = []
 
     func run() async throws {
@@ -87,7 +87,7 @@ struct Discover: AsyncParsableCommand {
         case .unreachable(let detail):
             print("unreachable: \(detail)")
         case .notAnAgentServer:
-            print("reachable, but not an opencode or Claude Code server")
+            print("reachable, but not a bridge")
         }
     }
 }
@@ -102,25 +102,6 @@ struct Stream: AsyncParsableCommand {
         let backend = try connection.makeBackend()
         try await ConversationRunner.run(
             backend: backend, sessionID: session, send: nil, model: nil, followForever: true)
-    }
-}
-
-struct Diff: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(
-        abstract: "Show a session's file diffs (opencode only).")
-    @OptionGroup var connection: ConnectionOptions
-    @Argument(help: "Session id.") var session: String
-
-    func run() async throws {
-        let backend = try requireCapability(connection, feature: "diff", \.supportsDiffs)
-        let diffs = try await backend.diff(sessionID: session)
-        if diffs.isEmpty {
-            print("(no changes)")
-            return
-        }
-        for diff in diffs {
-            print("\(diff.path)  +\(diff.additions) -\(diff.deletions)")
-        }
     }
 }
 
@@ -140,7 +121,7 @@ struct Files: AsyncParsableCommand {
 
 struct Find: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Search file contents (opencode only).")
+        abstract: "Search file contents.")
     @OptionGroup var connection: ConnectionOptions
     @Argument(help: "Pattern.") var pattern: String
 
@@ -154,7 +135,7 @@ struct Find: AsyncParsableCommand {
 
 struct Providers: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "List providers and models (opencode only).")
+        abstract: "List providers and models.")
     @OptionGroup var connection: ConnectionOptions
 
     func run() async throws {

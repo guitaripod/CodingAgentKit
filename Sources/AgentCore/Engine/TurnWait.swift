@@ -40,24 +40,12 @@ public enum TurnWaitSupport: Sendable, Equatable {
     /// The route this server generation would carry the capability on is missing — a fact about
     /// how old this particular server is, never about the session or the generation it speaks.
     case serverTooOld
-    /// This backend, or the generation it currently speaks, has no notion of waiting at all — an
-    /// older opencode has no wait-without-sending route to be too old *for*.
-    case unavailable(Reason)
+    /// This backend has no server to wait on at all.
+    case unavailable
     /// This process could not find out just now — a transport failure, a 401, a 5xx, an
     /// undecodable status — which says nothing about the server's age or generation and must
     /// never be latched as if it did: ask again on the next real opportunity instead.
     case undetermined
-
-    /// Why a backend can never be waited on, independent of that server's own age. Words for the
-    /// person live in TailscodeCore, which cannot see this Kit's newer types; this stays a closed
-    /// vocabulary so Core can still say something true about a reason it was built before.
-    public enum Reason: Sendable, Equatable {
-        /// opencode 1.x carries no wait-without-sending route at all, in any version — the 2.x
-        /// line has one and 1.x never will, because it is a different generation of the API.
-        case generation
-        /// The default for a backend with no server identity to wait on at all.
-        case none
-    }
 }
 
 /// What the server answered a wait with: whether the turn is over, and — when it is — how it went.
@@ -210,7 +198,7 @@ extension CodingAgentBackend {
         try await turnWaitRequest(for: sessionID)
     }
 
-    public func turnWaitSupport() async -> TurnWaitSupport { .unavailable(.none) }
+    public func turnWaitSupport() async -> TurnWaitSupport { .unavailable }
 
     /// Reads what a wait answered with. The default matches a backend that never hands out a
     /// request in the first place: nothing should ever call this without one.

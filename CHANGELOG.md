@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.85.0
+
+One server. The Kit speaks to claude-bridge and, through it, to the agents the bridge hosts; the clients for `opencode serve` and omp-bridge are gone, and what is left of them is the little an app needs to move a saved server onto the machine's bridge. This release breaks source: the renames and removals are listed whole.
+
+### Removed
+- **`OpenCodeKit`**: `OpenCodeBackend` and everything under it (both protocol generations, their decoders, ledger, queue and model catalog). opencode is reached through a bridge that hosts it; its chats are sessions with `agentID` `opencode`.
+- **`ServeManagerBackend`** and **`RestartableBackend`**: restarting and setting up `opencode serve` from a client. A bridge updates and restarts itself (`SelfUpdatingBackend`).
+- **`CodingAgentBackend.readMarks(of:)`**: asking one server for the read marks another keeps. Every chat's marks are kept by the server that lists it.
+- **`TurnWaitSupport.Reason`**: `unavailable` carries no reason, since the only one left is that the server has no such route. `MockBackend.replayingOpenCode` went with the decoder it replayed through.
+- `codeagent --backend`, `diff`, and the `OPENCODE_*` and `OMP_*` environment: the CLI talks to a bridge (`BRIDGE_HOST`, `BRIDGE_PASSWORD`).
+
+### Changed
+- **`ClaudeCodeKit` is `BridgeKit`** and **`ClaudeCodeBackend` is `BridgeBackend`**: it was never Claude's alone, and now runs three agents. The wire is untouched.
+- **`ConnectionProfile.makeBackend(password:policy:features:)` returns an optional**: nil for an entry that still names a former server. `ConnectionProfileStore.makeBackend(_:policy:)` follows.
+- **`TurnWaitSupport`** is `supported`, `serverTooOld`, `unavailable` or `undetermined`; a backend with no waiting route answers `unavailable`.
+- `TerminalStream` and `TerminalCommand.run` take any **`TerminalHost`**, not only a backend.
+- **`BridgeBackend.availableModels()` asks the machine before it answers for it.** What a bridge hosts was known only after a health check, so a list read first, or read while the machine was asleep, was Claude's shortlist alone, and an app that remembers the last list forgot the models of opencode and Oh My Pi. The first read now asks `/status` itself, and a machine that cannot be asked, or whose agents cannot be listed, throws.
+
+### Added
+- **`FormerServer`** (`AgentCore`): what an app may still ask of a server it used to talk to. Whether it answers, the newest chats it lists, and its terminals, which is everything the move to one server reads. `DialectFormerServer` reads omp-bridge through its bridge dialect.
+- **`FormerServerKit`** with **`FormerOpencodeServer`**: the same three answers from `opencode serve`, 1.x or 2.x, including the terminal a 2.x server lends.
+- **`ConnectionProfile.isFormer`** and **`formerServer(password:)`**: an entry saved for `opencode serve` or omp-bridge is a former server. It connects to nothing and is read only to be moved.
+- **`TerminalHost`**: a server that holds shells for its clients, whether or not it is a backend. `TerminalHostingBackend` is a backend that is one.
+- `MockBackend(healthDelay:)`: a server on a machine that is asleep or out of reach, which answers nothing until whoever asked gives up.
+
 ## 0.84.0
 
 A conversation says for itself whether it can be wound back, and a bridge winds back the chats of a hosted agent that can.

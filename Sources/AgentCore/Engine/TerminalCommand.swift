@@ -111,7 +111,7 @@ public enum TerminalCommand {
     ///     ending must be something the command prints and its own text does not spell.
     ///   - progress: each finished line, for a client that shows the run.
     public static func run<Ending: Sendable>(
-        _ line: String, through backend: any TerminalHostingBackend, directory: String? = nil,
+        _ line: String, through backend: any TerminalHost, directory: String? = nil,
         timeout: Duration = .seconds(600),
         progress: @escaping @Sendable (String) -> Void = { _ in },
         ending: @escaping @Sendable (String) -> Ending?
