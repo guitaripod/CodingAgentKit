@@ -265,6 +265,21 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
         _ = try await http.send(builder.request(.post, "/sessions/\(sessionID)/clear"))
     }
 
+    /// Winds a conversation with a hosted agent that can back to one of the person's messages.
+    /// The bridge answers `409` while a turn holds the conversation and says in words why any
+    /// other revert was refused; one too old for the route never says a conversation can be
+    /// wound back (``TranscriptSnapshot/canRevert``), so nothing offers it there.
+    public func revert(sessionID: String, to messageID: String) async throws -> SessionRevert {
+        let body = try BridgeCoding.encoder.encode(["messageID": messageID])
+        let data = try await http.send(
+            builder.request(.post, "/sessions/\(sessionID)/revert", body: body))
+        return try BridgeCoding.decoder.decode(BRRevert.self, from: data).revert
+    }
+
+    public func restoreRevert(sessionID: String) async throws {
+        _ = try await http.send(builder.request(.delete, "/sessions/\(sessionID)/revert"))
+    }
+
     public func messages(for sessionID: String) async throws -> [ChatMessage] {
         try await transcript(for: sessionID).messages
     }
@@ -304,6 +319,8 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
                     tasks: session.backgroundTasks, task: session.backgroundTask,
                     since: session.backgroundSince, stalled: session.backgroundStalled),
                 retry: session.retry?.retry,
+                revert: session.revert?.value?.revert,
+                canRevert: session.canRevert,
                 queue: session.queue.map {
                     QueueSnapshot(items: BRQueueItem.items($0), paused: session.queuePaused ?? false)
                 },
@@ -888,6 +905,10 @@ struct BRSession: Decodable {
     let chaptersRevision: Int?
     /// What the open turn's agent is waiting on the person's leave for; absent when nothing is.
     let permissions: [BRLenient<BRPermissionAsk>]?
+    /// The revert standing on the conversation, and whether its agent can wind it back at all;
+    /// both absent from a bridge before 1.49 and for an agent that cannot.
+    let revert: BRLenient<BRRevert>?
+    let canRevert: Bool?
 
     func session(agentType: AgentType) -> AgentSession {
         let named = BridgeModelName.split(model, agentType: agentType)
@@ -899,6 +920,32 @@ struct BRSession: Decodable {
             reasoningEffort: (effort?.isEmpty ?? true) ? nil : effort,
             agentID: agent, agentName: agentName, isScheduled: scheduleID == nil ? nil : true,
             expertID: (expertID?.isEmpty ?? true) ? nil : expertID, isImported: imported)
+    }
+}
+
+/// A revert as the bridge says it, in a session read, in the answer to making one and on the
+/// stream. A file it words in a way this client does not know reads as one put back.
+struct BRRevert: Decodable {
+    struct File: Decodable {
+        let path: String
+        let change: String?
+        let additions: Int?
+        let deletions: Int?
+        let patch: String?
+    }
+
+    let messageID: String
+    let files: [BRLenient<File>]?
+
+    var revert: SessionRevert {
+        SessionRevert(
+            messageID: messageID,
+            files: (files ?? []).compactMap(\.value).map { file in
+                SessionRevert.File(
+                    path: file.path,
+                    change: file.change.flatMap(SessionRevert.File.Change.init(rawValue:)) ?? .modified,
+                    additions: file.additions ?? 0, deletions: file.deletions ?? 0, patch: file.patch)
+            })
     }
 }
 
@@ -1431,6 +1478,15 @@ public struct BridgeEventDecoder {
             else { return nil }
             return .chapters(
                 list.compactMap(\.value), revision: (object["revision"] as? NSNumber)?.intValue ?? 0)
+        case "revert":
+            guard let raw = object["revert"] else { return .revert(nil) }
+            guard let data = try? JSONSerialization.data(withJSONObject: raw),
+                let standing = try? BridgeCoding.decoder.decode(BRRevert.self, from: data)
+            else { return nil }
+            return .revert(standing.revert)
+        case "revertCommitted":
+            guard let messageID = object["messageID"] as? String else { return nil }
+            return .revertCommitted(messageID: messageID)
         case "queue", "hello":
             return Self.queueEvent(object)
         case "error":

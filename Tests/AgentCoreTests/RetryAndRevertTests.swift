@@ -36,10 +36,9 @@ private let conversation = [
 /// undoing and a provider wait can each be told to a conversation exactly as a server tells them.
 private final class RevertingServer: CodingAgentBackend, @unchecked Sendable {
     let agentType: AgentType = .openCode
-    let capabilities = BackendCapabilities(
-        supportsFileBrowsing: false, supportsDiffs: false, supportsPermissions: false,
-        supportsMultipleSessions: true, supportsModelSelection: false, supportsAttachments: false,
-        supportsAbort: true, supportsRevert: true)
+    let capabilities: BackendCapabilities
+    /// What the server says of this one conversation, for a server that says it of each.
+    private let saysOfTheConversation: Bool?
 
     private let lock = NSLock()
     private var standing: SessionRevert?
@@ -49,7 +48,14 @@ private final class RevertingServer: CodingAgentBackend, @unchecked Sendable {
     private(set) var aborts = 0
     private(set) var revertCalls = 0
 
-    init(refusingBusy: Int = 0) { busyRefusals = refusingBusy }
+    init(refusingBusy: Int = 0, reverts: Bool = true, saysOfTheConversation: Bool? = nil) {
+        busyRefusals = refusingBusy
+        self.saysOfTheConversation = saysOfTheConversation
+        capabilities = BackendCapabilities(
+            supportsFileBrowsing: false, supportsDiffs: false, supportsPermissions: false,
+            supportsMultipleSessions: true, supportsModelSelection: false, supportsAttachments: false,
+            supportsAbort: true, supportsRevert: reverts)
+    }
 
     func health() async throws -> ServerHealth { ServerHealth(healthy: true) }
     func listSessions() async throws -> [AgentSession] { [] }
@@ -70,7 +76,10 @@ private final class RevertingServer: CodingAgentBackend, @unchecked Sendable {
     func messages(for sessionID: String) async throws -> [ChatMessage] { lock.withLock { held } }
 
     func transcript(for sessionID: String) async throws -> TranscriptSnapshot {
-        lock.withLock { TranscriptSnapshot(messages: held, status: .idle, revert: standing) }
+        lock.withLock {
+            TranscriptSnapshot(
+                messages: held, status: .idle, revert: standing, canRevert: saysOfTheConversation)
+        }
     }
 
     func abort(sessionID: String) async throws {
@@ -139,6 +148,34 @@ private func waitUntil(
         #expect(restored.revertedMessages.isEmpty)
         #expect(restored.revert == nil)
         _ = states
+    }
+
+    @Test func aServerThatSpeaksOfEachConversationIsTakenAtItsWordAndTheRestAtTheirCapability() async {
+        let cases: [(reverts: Bool, says: Bool?, expected: Bool)] = [
+            (false, true, true), (true, false, false), (true, nil, true), (false, nil, false),
+        ]
+        for (reverts, says, expected) in cases {
+            let server = RevertingServer(reverts: reverts, saysOfTheConversation: says)
+            let chat = AgentConversation(backend: server, sessionID: "s", policy: fastPolicy)
+            let states = await chat.states()
+            #expect(await chat.state.canRevert == reverts)
+            await waitUntil { await chat.state.hasLoadedTranscript }
+            #expect(await chat.state.canRevert == expected)
+            _ = states
+        }
+    }
+
+    @Test func aStateCachedBeforeTheAbilityWasKeptReadsAsUnable() throws {
+        var state = ConversationState(messages: conversation, canRevert: true)
+        let kept = try JSONDecoder().decode(ConversationState.self, from: JSONEncoder().encode(state))
+        #expect(kept.canRevert)
+        state.canRevert = false
+        var older = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any])
+        older["canRevert"] = nil
+        let read = try JSONDecoder().decode(
+            ConversationState.self, from: JSONSerialization.data(withJSONObject: older))
+        #expect(!read.canRevert)
     }
 
     @Test func aRevertTheServerHoldsComesBackWithTheTranscript() async throws {

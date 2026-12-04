@@ -57,6 +57,10 @@ public struct ConversationState: Sendable, Hashable, Codable {
     public var revert: SessionRevert?
     /// The messages a standing revert set aside, oldest first; empty when nothing is reverted.
     public var revertedMessages: [ChatMessage] = []
+    /// Whether the conversation can be wound back to one of the person's messages: the server's
+    /// word on this conversation where it gives one (``TranscriptSnapshot/canRevert``), and
+    /// ``BackendCapabilities/supportsRevert`` otherwise.
+    public var canRevert: Bool = false
     /// The prompts waiting on the server behind the running turn, in arrival order, as every
     /// client of the conversation sees them. Empty on a backend that keeps no server queue
     /// (``BackendCapabilities/supportsServerQueue``), where queueing is the client's own.
@@ -85,6 +89,7 @@ public struct ConversationState: Sendable, Hashable, Codable {
         retry: TurnRetry? = nil,
         revert: SessionRevert? = nil,
         revertedMessages: [ChatMessage] = [],
+        canRevert: Bool = false,
         queue: [QueuedPrompt] = [],
         queuePaused: Bool = false,
         chapters: [ConversationChapter] = []
@@ -104,6 +109,7 @@ public struct ConversationState: Sendable, Hashable, Codable {
         self.retry = retry
         self.revert = revert
         self.revertedMessages = revertedMessages
+        self.canRevert = canRevert
         self.queue = queue
         self.queuePaused = queuePaused
         self.chapters = chapters
@@ -129,6 +135,7 @@ public struct ConversationState: Sendable, Hashable, Codable {
         retry = try container.decodeIfPresent(TurnRetry.self, forKey: .retry)
         revert = try container.decodeIfPresent(SessionRevert.self, forKey: .revert)
         revertedMessages = try container.decode([ChatMessage].self, forKey: .revertedMessages)
+        canRevert = try container.decodeIfPresent(Bool.self, forKey: .canRevert) ?? false
         queue = try container.decodeIfPresent([QueuedPrompt].self, forKey: .queue) ?? []
         queuePaused = try container.decodeIfPresent(Bool.self, forKey: .queuePaused) ?? false
         chapters = try container.decodeIfPresent([ConversationChapter].self, forKey: .chapters) ?? []

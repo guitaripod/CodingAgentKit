@@ -90,6 +90,9 @@ public struct BackendCapabilities: Sendable, Hashable {
     /// Whether the backend can wind a conversation back to a message (setting aside what came
     /// after it and the file changes the agent made since) and bring it back again
     /// (``CodingAgentBackend/revert(sessionID:to:)``, ``CodingAgentBackend/restoreRevert(sessionID:)``).
+    /// A server that hosts several agents answers this of each conversation instead
+    /// (``TranscriptSnapshot/canRevert``), so a client reads ``ConversationState/canRevert``,
+    /// which is this flag wherever the server says nothing narrower.
     public var supportsRevert: Bool
     /// Whether the server holds a conversation's queue, so a message sent behind a running turn
     /// lives on the server, every client of the conversation sees the same queue, and the server
@@ -955,6 +958,11 @@ public struct TranscriptSnapshot: Sendable {
     public var retry: TurnRetry?
     /// The revert standing on the conversation, where the server holds one; `nil` otherwise.
     public var revert: SessionRevert?
+    /// Whether this conversation can be wound back, from a server that says so of each
+    /// conversation: a bridge hosts several agents, and only some keep the snapshots a revert
+    /// needs. `nil` from a server whose ``BackendCapabilities/supportsRevert`` is the whole
+    /// answer.
+    public var canRevert: Bool?
     /// The server's queue for the conversation, where it holds one. `nil` from a server that
     /// keeps none or cannot say, which leaves the queue a client holds as it is; an empty
     /// snapshot is the server saying nothing is waiting.
@@ -976,7 +984,7 @@ public struct TranscriptSnapshot: Sendable {
     public init(
         messages: [ChatMessage], status: BackendStatus? = nil,
         backgroundWork: BackgroundWork? = nil, retry: TurnRetry? = nil,
-        revert: SessionRevert? = nil, queue: QueueSnapshot? = nil,
+        revert: SessionRevert? = nil, canRevert: Bool? = nil, queue: QueueSnapshot? = nil,
         sidecar: TranscriptSidecar? = nil, chapters: [ConversationChapter]? = nil,
         chaptersRevision: Int = 0, permissions: [PermissionRequest]? = nil
     ) {
@@ -985,6 +993,7 @@ public struct TranscriptSnapshot: Sendable {
         self.backgroundWork = backgroundWork
         self.retry = retry
         self.revert = revert
+        self.canRevert = canRevert
         self.queue = queue
         self.sidecar = sidecar
         self.chapters = chapters

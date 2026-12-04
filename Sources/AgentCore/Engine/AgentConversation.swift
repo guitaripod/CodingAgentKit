@@ -66,6 +66,9 @@ public actor AgentConversation {
     private var backgroundWork: BackgroundWork?
     private var retry: TurnRetry?
     private var revert: SessionRevert?
+    /// The server's word on whether this conversation can be wound back, once a read carried
+    /// one. Until then, and from a server that never says, the backend's capability stands.
+    private var servedCanRevert: Bool?
     private var queue: [QueuedPrompt] = []
     private var queuePaused = false
     private var chapters: [ConversationChapter] = []
@@ -165,6 +168,7 @@ public actor AgentConversation {
             retry: retry,
             revert: revert,
             revertedMessages: boundary.map { Array(transcript[$0...]) } ?? [],
+            canRevert: servedCanRevert ?? backend.capabilities.supportsRevert,
             queue: queue,
             queuePaused: queuePaused,
             chapters: chapters
@@ -1960,6 +1964,7 @@ public actor AgentConversation {
             backgroundWork = snapshot.backgroundWork
             retry = status == .running ? snapshot.retry : nil
             revert = snapshot.revert
+            if let served = snapshot.canRevert { servedCanRevert = served }
             if let chapters = snapshot.chapters {
                 adoptChapters(chapters, revision: snapshot.chaptersRevision)
             }

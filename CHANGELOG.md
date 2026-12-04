@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.84.0
+
+A conversation says for itself whether it can be wound back, and a bridge winds back the chats of a hosted agent that can.
+
+### Added
+- **`ConversationState.canRevert`**: whether one of the person's messages can be wound back to in this conversation. It is the server's word on the conversation where the server gives one (`TranscriptSnapshot.canRevert`) and `BackendCapabilities.supportsRevert` otherwise, so a client asks the conversation and never the server alone: a bridge hosts several agents, and only a chat with one that keeps snapshots can be wound back there. A state cached before this was kept reads as unable until the next read.
+- **`ClaudeCodeBackend.revert(sessionID:to:)`** and **`restoreRevert(sessionID:)`** (`POST` and `DELETE /sessions/:id/revert`, claude-bridge 1.49): a chat with opencode hosted by a bridge is wound back and restored the way one on opencode's own server is. A session read carries the standing revert and `canRevert`, and the stream says a revert stands, was undone (`revert`) or was made final (`revertCommitted`), so `AgentConversation` shows it on every device exactly as it does for opencode's own server. A turn holding the conversation is the `409` a conversation already asks again on after stopping it.
+
 ## 0.83.0
 
 A feature can be declared to one server and not the next, and a saved server can change what it is without carrying its old password along.
