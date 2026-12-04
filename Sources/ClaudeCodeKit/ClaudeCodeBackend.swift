@@ -1,6 +1,10 @@
 import AgentCore
 import Foundation
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 public struct ClaudeCodeBackend: CodingAgentBackend {
     public let agentType: AgentType
     /// The capabilities of the bridge this backend speaks to. The oh-my-pi bridge answers on the
@@ -11,6 +15,7 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
         value.compactionRunsAsTurn = agentType == .claudeCode
         value.supportsServerQueue = queueSupport.isSupported
         value.supportsQueueEdit = queueSupport.isSupported
+        value.supportsQueueEffortEdit = queueSupport.isSupported
         value.supportsSchedules = machineFacts.keepsSchedules
         value.supportsMachineAgents = machineFacts.hostsAgents
         value.listsAgentSessions = machineFacts.listsAgentSessions
