@@ -103,6 +103,9 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
     public var isScheduled: Bool?
     /// The expert this conversation is a task of, by id, on a machine that keeps experts.
     public var expertID: String?
+    /// The conversation is one its agent holds itself, found in the agent's own list and wearing
+    /// the id the agent gave it, whoever started it and wherever. Nil for one the server made.
+    public var isImported: Bool?
     /// What the answer that closed the last turn began with, as one plain line a list can quote
     /// on a row nobody has read. Nil while a turn is open, once the chat has been read, and from a
     /// server that does not quote (opencode, a bridge before claude-bridge 1.26).
@@ -158,7 +161,8 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         isScheduled: Bool? = nil,
         lastWords: String? = nil,
         turnOpen: Bool? = nil,
-        expertID: String? = nil
+        expertID: String? = nil,
+        isImported: Bool? = nil
     ) {
         self.id = id
         self.agentType = agentType
@@ -186,6 +190,7 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         self.lastWords = lastWords
         self.turnOpen = turnOpen
         self.expertID = expertID
+        self.isImported = isImported
     }
 
     /// Whether the server reports this person's marks at all. A listing that says `false` for a

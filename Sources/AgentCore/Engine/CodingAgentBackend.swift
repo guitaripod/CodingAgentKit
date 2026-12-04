@@ -78,6 +78,9 @@ public struct BackendCapabilities: Sendable, Hashable {
     public var supportsSchedules: Bool
     /// The server hosts ACP agents beside its own (``MachineAgentHosting``).
     public var supportsMachineAgents: Bool
+    /// The server lists the conversations its hosted agents hold themselves to an app that
+    /// declares ``ClientFeatures/agentSessions``, each marked ``AgentSession/isImported``.
+    public var listsAgentSessions: Bool
     /// The server keeps experts: standing roles whose tasks start with a brief and end with a
     /// debrief (``MachineExperts``).
     public var supportsExperts: Bool
@@ -130,6 +133,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         supportsBackgroundStop: Bool = false,
         supportsSchedules: Bool = false,
         supportsMachineAgents: Bool = false,
+        listsAgentSessions: Bool = false,
         supportsExperts: Bool = false,
         supportsRevert: Bool = false,
         supportsServerQueue: Bool = false,
@@ -167,6 +171,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         self.supportsBackgroundStop = supportsBackgroundStop
         self.supportsSchedules = supportsSchedules
         self.supportsMachineAgents = supportsMachineAgents
+        self.listsAgentSessions = listsAgentSessions
         self.supportsExperts = supportsExperts
         self.supportsRevert = supportsRevert
         self.supportsServerQueue = supportsServerQueue

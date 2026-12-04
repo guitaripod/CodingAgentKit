@@ -10,6 +10,7 @@ final class BridgeMachineFacts: @unchecked Sendable {
     private var agents = false
     private var experts = false
     private var terminals = false
+    private var agentSessions = false
     private var agentIDs: Set<String> = []
     private var agentNames: [String: String] = [:]
 
@@ -17,13 +18,15 @@ final class BridgeMachineFacts: @unchecked Sendable {
     var hostsAgents: Bool { lock.withLock { agents } }
     var keepsExperts: Bool { lock.withLock { experts } }
     var holdsTerminals: Bool { lock.withLock { terminals } }
+    var listsAgentSessions: Bool { lock.withLock { agentSessions } }
 
-    func record(schedules: Bool, agents: Bool, experts: Bool, terminals: Bool) {
+    func record(schedules: Bool, agents: Bool, experts: Bool, terminals: Bool, agentSessions: Bool) {
         lock.withLock {
             self.schedules = schedules
             self.agents = agents
             self.experts = experts
             self.terminals = terminals
+            self.agentSessions = agentSessions
         }
     }
 

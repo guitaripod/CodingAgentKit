@@ -13,6 +13,7 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
         value.supportsQueueEdit = queueSupport.isSupported
         value.supportsSchedules = machineFacts.keepsSchedules
         value.supportsMachineAgents = machineFacts.hostsAgents
+        value.listsAgentSessions = machineFacts.listsAgentSessions
         value.supportsExperts = agentType == .claudeCode && machineFacts.keepsExperts
         value.supportsTerminals = machineFacts.holdsTerminals
         value.transcriptCarriesSidecar = detailSupport.isSupported
@@ -135,7 +136,8 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
         detailSupport.record((status.detail ?? 0) >= 1)
         machineFacts.record(
             schedules: (status.schedules ?? 0) >= 1, agents: (status.agents ?? 0) >= 1,
-            experts: (status.experts ?? 0) >= 1, terminals: (status.terminals ?? 0) >= 1)
+            experts: (status.experts ?? 0) >= 1, terminals: (status.terminals ?? 0) >= 1,
+            agentSessions: (status.agentSessions ?? 0) >= 1)
         return ServerHealth(healthy: true, version: status.version, access: status.access)
     }
 
@@ -749,6 +751,7 @@ struct BRSummary: Decodable {
     let scheduled: Bool?
     let lastWords: String?
     let expert: String?
+    let imported: Bool?
 
     func session(agentType: AgentType) -> AgentSession {
         let named = BridgeModelName.split(model, agentType: agentType)
@@ -765,7 +768,7 @@ struct BRSummary: Decodable {
             pinned: pinned, pinnedAt: pinnedAt, archived: archived, readAt: readAt,
             agentID: agent, agentName: agentName, isScheduled: scheduled,
             lastWords: (lastWords?.isEmpty ?? true) ? nil : lastWords, turnOpen: turnOpen,
-            expertID: (expert?.isEmpty ?? true) ? nil : expert)
+            expertID: (expert?.isEmpty ?? true) ? nil : expert, isImported: imported)
     }
 }
 
@@ -841,6 +844,7 @@ struct BRSession: Decodable {
     let agentName: String?
     let scheduleID: String?
     let expertID: String?
+    let imported: Bool?
     /// The conversation's chapters, from a bridge that keeps them; each on its own, so one this
     /// client cannot read is left out rather than losing the rest.
     let chapters: [BRLenient<ConversationChapter>]?
@@ -855,7 +859,7 @@ struct BRSession: Decodable {
             model: named.modelID, modelProviderID: named.providerID,
             reasoningEffort: (effort?.isEmpty ?? true) ? nil : effort,
             agentID: agent, agentName: agentName, isScheduled: scheduleID == nil ? nil : true,
-            expertID: (expertID?.isEmpty ?? true) ? nil : expertID)
+            expertID: (expertID?.isEmpty ?? true) ? nil : expertID, isImported: imported)
     }
 }
 
@@ -1495,6 +1499,9 @@ struct BRStatus: Decodable {
     /// a bridge that has neither.
     let schedules: Int?
     let agents: Int?
+    /// The version of the listing of the conversations the hosted agents hold themselves, absent
+    /// on a bridge that lists only its own.
+    let agentSessions: Int?
     /// The version of the experts a machine keeps, absent on a bridge that keeps none.
     let experts: Int?
     /// The version of the terminals a bridge holds for its clients, absent on a bridge that holds

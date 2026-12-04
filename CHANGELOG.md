@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.79.0
+
+A bridge can show the conversations its hosted agents hold themselves, and a client can tell which those are.
+
+### Added
+- **`ClientFeatures.agentSessions`** (`agent-sessions`): what a client declares to be shown the chats opencode, Oh My Pi and any other hosted agent keep in their own lists (claude-bridge 1.45.0). A client that still lists one of those agents directly leaves it undeclared, so no chat shows twice.
+- **`BackendCapabilities.listsAgentSessions`**, read from `agentSessions` in the bridge's `/status`.
+- **`AgentSession.isImported`**, read from `imported` on a row: the bridge found this chat in an agent's own list and did not start it.
+
 ## 0.78.0
 
 A chat read on one device is read on all of them, even on a server that keeps no marks.
