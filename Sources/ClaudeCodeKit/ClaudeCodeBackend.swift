@@ -226,8 +226,23 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
         let body = try BridgeCoding.encoder.encode(
             BRPatch(
                 title: nil, saved: change.saved, pinned: change.pinned, archived: change.archived,
-                read: change.read?.rawValue, at: change.at))
+                read: change.read?.rawValue, at: change.at, updatedAt: change.updatedAt))
         _ = try await http.send(builder.request(.patch, "/sessions/\(sessionID)", body: body))
+    }
+
+    /// A bridge older than marks protocol 2 has no such route and answers 404, read as a bridge
+    /// that keeps no marks for others.
+    public func readMarks(of sessionIDs: [String]) async throws -> [String: Date] {
+        guard !sessionIDs.isEmpty else { return [:] }
+        let body = try BridgeCoding.encoder.encode(BRMarksLookup(ids: sessionIDs))
+        let data: Data
+        do {
+            data = try await http.send(builder.request(.post, "/marks/lookup", body: body))
+        } catch AgentError.http(let status, _) where status == 404 || status == 405 {
+            throw AgentError.unsupported("read marks for other agents")
+        }
+        return try BridgeCoding.decoder.decode(BRMarksLookupAnswer.self, from: data).marks
+            .mapValues(\.readAt)
     }
 
     public func forkSession(_ sessionID: String) async throws -> AgentSession {
@@ -1162,6 +1177,19 @@ struct BRPatch: Encodable {
     var archived: Bool?
     var read: String?
     var at: Date?
+    var updatedAt: Date?
+}
+
+struct BRMarksLookup: Encodable {
+    let ids: [String]
+}
+
+struct BRMarksLookupAnswer: Decodable {
+    struct Mark: Decodable {
+        let readAt: Date
+    }
+
+    let marks: [String: Mark]
 }
 
 struct BRSend: Encodable {

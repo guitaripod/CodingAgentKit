@@ -211,16 +211,21 @@ public struct SessionMarkChange: Sendable, Hashable {
     public var archived: Bool?
     public var read: Read?
     public var at: Date
+    /// When the conversation last changed, by the server that holds it. Sent only to a server
+    /// keeping the read mark of a conversation another agent on its machine holds, which cannot
+    /// see that conversation move on its own.
+    public var updatedAt: Date?
 
     public init(
         saved: Bool? = nil, pinned: Bool? = nil, archived: Bool? = nil, read: Read? = nil,
-        at: Date = Date()
+        at: Date = Date(), updatedAt: Date? = nil
     ) {
         self.saved = saved
         self.pinned = pinned
         self.archived = archived
         self.read = read
         self.at = at
+        self.updatedAt = updatedAt
     }
 
     public var isEmpty: Bool { saved == nil && pinned == nil && archived == nil && read == nil }

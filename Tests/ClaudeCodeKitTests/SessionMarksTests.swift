@@ -55,6 +55,28 @@ import Testing
         #expect(object["at"] as? String == stamp)
     }
 
+    @Test func aPatchForAnotherAgentsChatCarriesItsLastChange() throws {
+        let at = ISO8601DateFormatter().date(from: stamp)!
+        let change = SessionMarkChange(read: .unread, at: at, updatedAt: at)
+        let body = try BridgeCoding.encoder.encode(
+            BRPatch(
+                title: nil, saved: nil, read: change.read?.rawValue, at: change.at,
+                updatedAt: change.updatedAt))
+        let object = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(Set(object.keys) == ["read", "at", "updatedAt"])
+        #expect(object["updatedAt"] as? String == stamp)
+    }
+
+    @Test func aLookupAnswerReadsEachHeldMarkAndLeavesTheRestOut() throws {
+        let answer = try BridgeCoding.decoder.decode(
+            BRMarksLookupAnswer.self,
+            from: Data(#"{"marks":{"ses_a":{"readAt":"\#(stamp)"}}}"#.utf8))
+        #expect(answer.marks.mapValues(\.readAt) == ["ses_a": ISO8601DateFormatter().date(from: stamp)!])
+        let ask = try BridgeCoding.encoder.encode(BRMarksLookup(ids: ["ses_a", "ses_b"]))
+        let object = try #require(JSONSerialization.jsonObject(with: ask) as? [String: Any])
+        #expect(object["ids"] as? [String] == ["ses_a", "ses_b"])
+    }
+
     @Test func aChangeThatNamesNothingIsEmpty() {
         #expect(SessionMarkChange().isEmpty)
         #expect(!SessionMarkChange(archived: false).isEmpty)

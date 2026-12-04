@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.78.0
+
+A chat read on one device is read on all of them, even on a server that keeps no marks.
+
+### Added
+- **`CodingAgentBackend.readMarks(of:)`**, and `ClaudeCodeBackend`'s answer to it (`POST /marks/lookup`, claude-bridge 1.44.0, marks protocol 2): the last looks a bridge keeps for conversations by id, whichever agent on its machine holds them. opencode keeps no marks, so the bridge beside it keeps them, and an id it holds nothing for is left out. A bridge older than the route answers 404, which reads as `unsupported`.
+- **`SessionMarkChange.updatedAt`**, sent as the patch's `updatedAt`: when the conversation last changed by its own server, so a bridge keeping the read mark of a chat it does not list dates "set aside" against that chat's clock.
+- The waited-on turn's tail now carries its last words, the prompt that began it and their span (on master since 0.77.1).
+
 ## 0.77.1
 
 The end of a conversation is painted before a read that needs it, never beside every read.
