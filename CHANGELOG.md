@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.81.0
+
+An app can run one command on the machine it talks to, a bridge says which conversation each of an older server's ids was, and a machine without Claude Code reads as what it is.
+
+### Added
+- **`TerminalCommand.run(_:through:directory:timeout:progress:ending:)`**: one command typed into a shell the server lends (`TerminalHostingBackend`), read line by line until a line of its output says how it ended, the terminal closed again whichever way the run goes. This is how an app installs something on the machine it talks to when the server has no route for it. A run that ends or runs out of time throws `TerminalCommand.Failure` with the last twelve lines it printed.
+- **`TerminalText`**: what a terminal's bytes spell as lines, with colour and cursor codes taken out and a line a program drew over (a progress bar, a prompt being edited) read as it last stood. Bytes may be cut anywhere.
+- **`MachineAgentHosting.formerIDs(of:)`**, and `ClaudeCodeBackend`'s answer to it (`GET /agents/:id/former-ids`, claude-bridge 1.48.0): which conversation each id an older server listed a chat under was, so what a device kept under such an id (a pin, a draft) can follow the chat. A bridge older than the route, and every other server, answers none.
+- **`ServerHealth.hasClaudeCode`**, read from `claudeInstalled` in a bridge's `/status` (true where the server does not say). On a bridge without Claude Code `availableModels()` leaves Claude's models out and `defaultModel()` is the first model a hosted agent offers.
+- `MockBackend.hold(formerIDs:of:)`.
+
 ## 0.80.0
 
 What a hosted agent asks leave for is a card, a hosted agent's chat takes that agent's own commands, and a message can choose how an agent works.

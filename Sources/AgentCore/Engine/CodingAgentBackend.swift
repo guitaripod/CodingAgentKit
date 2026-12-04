@@ -731,11 +731,18 @@ public struct ServerHealth: Sendable, Hashable {
     public var version: String?
     /// How the server let this device in, when it says. Nil is a server that does not report it.
     public var access: ServerAccess?
+    /// Whether Claude Code is on the machine a bridge runs on. False only where a bridge said
+    /// so: such a machine works through the other agents it hosts, so a client offers none of
+    /// Claude's models there and asks for no Claude sign-in.
+    public var hasClaudeCode: Bool
 
-    public init(healthy: Bool, version: String? = nil, access: ServerAccess? = nil) {
+    public init(
+        healthy: Bool, version: String? = nil, access: ServerAccess? = nil, hasClaudeCode: Bool = true
+    ) {
         self.healthy = healthy
         self.version = version
         self.access = access
+        self.hasClaudeCode = hasClaudeCode
     }
 }
 

@@ -539,4 +539,12 @@ public protocol MachineAgentHosting: Sendable {
     func agentSignIn(_ id: String) async throws -> AgentSignInRelay?
     func sendAgentSignIn(_ id: String, text: String) async throws
     func cancelAgentSignIn(_ id: String) async throws
+    /// The conversation each id an earlier server listed for this agent is, by that id. A
+    /// machine moved here from a server that gave conversations ids of its own (omp-bridge)
+    /// answers this, so what a device kept under an old id can follow the conversation.
+    func formerIDs(of agentID: String) async throws -> [String: String]
+}
+
+extension MachineAgentHosting {
+    public func formerIDs(of agentID: String) async throws -> [String: String] { [:] }
 }

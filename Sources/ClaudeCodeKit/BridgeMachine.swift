@@ -12,6 +12,7 @@ final class BridgeMachineFacts: @unchecked Sendable {
     private var terminals = false
     private var agentSessions = false
     private var permissions = false
+    private var claude = true
     private var agentIDs: Set<String> = []
     private var agentNames: [String: String] = [:]
 
@@ -21,13 +22,16 @@ final class BridgeMachineFacts: @unchecked Sendable {
     var holdsTerminals: Bool { lock.withLock { terminals } }
     var listsAgentSessions: Bool { lock.withLock { agentSessions } }
     var holdsPermissions: Bool { lock.withLock { permissions } }
+    /// Whether Claude Code is on the machine, taken to be until a bridge says otherwise.
+    var hasClaude: Bool { lock.withLock { claude } }
 
     func record(
         schedules: Bool, agents: Bool, experts: Bool, terminals: Bool, agentSessions: Bool,
-        permissions: Bool
+        permissions: Bool, claude: Bool
     ) {
         lock.withLock {
             self.permissions = permissions
+            self.claude = claude
             self.schedules = schedules
             self.agents = agents
             self.experts = experts
@@ -194,6 +198,15 @@ extension ClaudeCodeBackend: MachineAgentHosting {
 
     public func cancelAgentSignIn(_ id: String) async throws {
         _ = try await http.send(builder.request(.post, "/agents/\(Self.escaped(id))/signin/cancel"))
+    }
+
+    public func formerIDs(of agentID: String) async throws -> [String: String] {
+        do {
+            let data = try await http.send(builder.request(.get, "/agents/\(Self.escaped(agentID))/former-ids"))
+            return try BridgeCoding.decoder.decode([String: String].self, from: data)
+        } catch AgentError.http(let status, _) where status == 404 {
+            return [:]
+        }
     }
 
     /// The models every agent this bridge hosts offers, as a catalog lists them: the agent's id is

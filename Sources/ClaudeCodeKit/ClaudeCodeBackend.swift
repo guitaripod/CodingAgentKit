@@ -139,8 +139,10 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
             schedules: (status.schedules ?? 0) >= 1, agents: (status.agents ?? 0) >= 1,
             experts: (status.experts ?? 0) >= 1, terminals: (status.terminals ?? 0) >= 1,
             agentSessions: (status.agentSessions ?? 0) >= 1,
-            permissions: (status.permissions ?? 0) >= 1)
-        return ServerHealth(healthy: true, version: status.version, access: status.access)
+            permissions: (status.permissions ?? 0) >= 1, claude: status.claudeInstalled ?? true)
+        return ServerHealth(
+            healthy: true, version: status.version, access: status.access,
+            hasClaudeCode: status.claudeInstalled ?? true)
     }
 
     /// Read conditionally, like a transcript: a bridge whose list has not moved since this process
@@ -549,7 +551,7 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
     public func availableModels() async throws -> [ModelInfo] {
         guard agentType == .omp else {
             guard machineFacts.hostsAgents else { return Self.models }
-            return Self.models + (await agentModels())
+            return (machineFacts.hasClaude ? Self.models : []) + (await agentModels())
         }
         do {
             let data = try await http.send(builder.request(.get, "/models"))
@@ -569,7 +571,7 @@ public struct ClaudeCodeBackend: CodingAgentBackend {
     }
 
     public func defaultModel() async throws -> ModelSelection? {
-        if agentType == .omp {
+        if agentType == .omp || !machineFacts.hasClaude {
             return (try? await availableModels())?.first?.selection
         }
         return Self.models.first.map { ModelSelection(providerID: $0.providerID, modelID: $0.id) }
@@ -1587,6 +1589,8 @@ struct BRStatus: Decodable {
     /// The version of the session read's sidecar: from 1, `GET /sessions/:id` carries the goal and
     /// the cut-off turn as the whole answer about each, so a refresh needs no separate lookups.
     let detail: Int?
+    /// Whether Claude Code is on the machine, absent on a bridge that takes it to be.
+    let claudeInstalled: Bool?
 }
 
 struct BRFileEntry: Decodable {

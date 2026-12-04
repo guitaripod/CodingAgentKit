@@ -74,6 +74,16 @@ extension MockBackend: MachineAgentHosting {
 
     public func agentRegistry() async throws -> [RegistryAgent] { agentRegistry }
 
+    public func formerIDs(of agentID: String) async throws -> [String: String] {
+        withMachine { $0.formerIDs[agentID] ?? [:] }
+    }
+
+    /// The ids an earlier server listed an agent's conversations under, each with the
+    /// conversation it is here, the way a bridge that took that server over answers.
+    public func hold(formerIDs: [String: String], of agentID: String) {
+        withMachine { $0.formerIDs[agentID] = formerIDs }
+    }
+
     public func addAgent(_ id: String) async throws -> MachineAgent {
         try settle(id) { agent in
             agent.added = true
