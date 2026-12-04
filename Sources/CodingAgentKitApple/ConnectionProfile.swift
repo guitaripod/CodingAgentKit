@@ -51,24 +51,27 @@ public struct ConnectionProfile: Sendable, Hashable, Codable, Identifiable {
         return components.url ?? url
     }
 
+    /// - Parameter features: what this one connection says the app can show, in place of what
+    ///   the app declared for the server (``ServerConfig/features``).
     public func makeBackend(
         password: String?,
-        policy: ConnectionPolicy = .default
+        policy: ConnectionPolicy = .default,
+        features: [String]? = nil
     ) -> any CodingAgentBackend {
+        let name: String
         switch backend {
-        case .openCode:
-            let credentials = password.map { BasicCredentials(username: username, password: $0) }
-            return OpenCodeBackend(
-                config: ServerConfig(baseURL: baseURL, credentials: credentials, policy: policy))
-        case .claudeCode:
-            let credentials = password.map { BasicCredentials(username: "claude", password: $0) }
-            return ClaudeCodeBackend(
-                config: ServerConfig(baseURL: baseURL, credentials: credentials, policy: policy))
-        case .omp:
-            let credentials = password.map { BasicCredentials(username: "omp", password: $0) }
-            return ClaudeCodeBackend(
-                config: ServerConfig(baseURL: baseURL, credentials: credentials, policy: policy),
-                agentType: .omp)
+        case .openCode: name = username
+        case .claudeCode: name = "claude"
+        case .omp: name = "omp"
+        }
+        let config = ServerConfig(
+            baseURL: baseURL,
+            credentials: password.map { BasicCredentials(username: name, password: $0) },
+            policy: policy, features: features)
+        switch backend {
+        case .openCode: return OpenCodeBackend(config: config)
+        case .claudeCode: return ClaudeCodeBackend(config: config)
+        case .omp: return ClaudeCodeBackend(config: config, agentType: .omp)
         }
     }
 }

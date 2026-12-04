@@ -19,14 +19,20 @@ public struct ServerConfig: Sendable, Hashable {
     public var baseURL: URL
     public var credentials: BasicCredentials?
     public var policy: ConnectionPolicy
+    /// What this one connection says the app can show (``ClientFeatures``), in place of what the
+    /// app declared for the server. Nil, as nearly every connection leaves it, says what the app
+    /// declared.
+    public var features: [String]?
 
     public init(
         baseURL: URL,
         credentials: BasicCredentials? = nil,
-        policy: ConnectionPolicy = .default
+        policy: ConnectionPolicy = .default,
+        features: [String]? = nil
     ) {
         self.baseURL = baseURL
         self.credentials = credentials
         self.policy = policy
+        self.features = features
     }
 }

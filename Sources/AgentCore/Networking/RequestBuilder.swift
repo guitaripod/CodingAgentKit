@@ -86,8 +86,9 @@ public struct RequestBuilder: Sendable {
     }
 
     private func applyAuthorization(to request: inout URLRequest) {
-        if let features = ClientFeatures.headerValue {
-            request.setValue(features, forHTTPHeaderField: ClientFeatures.header)
+        let features = config.features ?? ClientFeatures.declared(to: config.baseURL)
+        if let value = ClientFeatures.headerValue(features) {
+            request.setValue(value, forHTTPHeaderField: ClientFeatures.header)
         }
         guard let credentials = config.credentials else { return }
         request.setValue(credentials.authorizationHeaderValue, forHTTPHeaderField: "Authorization")

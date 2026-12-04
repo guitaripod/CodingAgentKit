@@ -3,8 +3,9 @@ import Foundation
 /// What the app driving this kit can show, said to every server on every request
 /// (`X-Client-Features`, comma-separated), so a server that writes for the reader can write for the
 /// app in front of it: a bridge tells its agent that a bare path shows a picture only when the app
-/// that started the conversation draws one. Declared once at launch; a server that does not read
-/// the header is told nothing new.
+/// that started the conversation draws one. Declared once at launch, with what only some servers
+/// are told declared beside it (``declare(_:to:)``); a server that does not read the header is
+/// told nothing new.
 public enum ClientFeatures {
     public static let header = "X-Client-Features"
 
@@ -23,6 +24,7 @@ public enum ClientFeatures {
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var names: [String] = []
+    nonisolated(unsafe) private static var perServer: [String: [String]] = [:]
 
     public static func declare(_ features: [String]) {
         lock.withLock { names = features }
@@ -32,8 +34,35 @@ public enum ClientFeatures {
         lock.withLock { names }
     }
 
-    static var headerValue: String? {
-        let names = declared
-        return names.isEmpty ? nil : names.joined(separator: ",")
+    /// Declares features to the servers at these addresses and to no other, beside what every
+    /// server is told. This replaces what was declared per server before, so a server left out
+    /// is told only the app's own features again. A feature can be right for one server and
+    /// wrong for the next: a bridge is asked for its hosted agents' chats only where the app
+    /// does not also list them from the agent's own server on that machine.
+    public static func declare(_ features: [String], to servers: [URL]) {
+        let table = Dictionary(
+            servers.map { (address($0), features) }, uniquingKeysWith: { first, _ in first })
+        lock.withLock { perServer = table }
+    }
+
+    /// What the server at `url` is told: the app's features, then the ones declared to it alone.
+    public static func declared(to url: URL) -> [String] {
+        let key = address(url)
+        return lock.withLock {
+            guard let extra = perServer[key] else { return names }
+            return names + extra.filter { !names.contains($0) }
+        }
+    }
+
+    static func headerValue(_ features: [String]) -> String? {
+        features.isEmpty ? nil : features.joined(separator: ",")
+    }
+
+    /// One server as its host and port, however its address was written.
+    private static func address(_ url: URL) -> String {
+        var host = (url.host ?? "").lowercased()
+        while host.hasSuffix(".") { host.removeLast() }
+        let port = url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80)
+        return "\(host):\(port)"
     }
 }

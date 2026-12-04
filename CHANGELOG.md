@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.83.0
+
+A feature can be declared to one server and not the next, and a saved server can change what it is without carrying its old password along.
+
+### Added
+- **`ClientFeatures.declare(_:to:)`** and **`declared(to:)`**: features told to the servers at these addresses and to no other, beside what every server is told. An app that reaches opencode through its own server on one machine and through a bridge on another asks only the second bridge for its hosted agents' chats (`agent-sessions`), so no chat is ever listed twice. A server is the same server however its address is written; another port is another server.
+- **`ServerConfig.features`**, passed through `ConnectionProfile.makeBackend(password:policy:features:)`: what one connection says the app can show, in place of what the app declared for the server. For a connection that has to ask a server something the app's other connections to it must not.
+- **`ConnectionProfileStore.replace(_:password:)`**: saves a profile with exactly this password, removing the one it had when given none. `save` keeps a stored password when handed nil, which is right for a rename and wrong for an entry that now points at another server.
+- **`AgentType.hostedID`**: the id a bridge hosts opencode (`opencode`) and Oh My Pi (`omp`) under.
+- `MockBackend(healthFailure:)`: a server that is not there, or one that wants a password.
+
 ## 0.82.0
 
 A waiting message's level can be changed where it waits, and a client can tell where it can.

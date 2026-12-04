@@ -50,6 +50,9 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
     private let defaultModelID: String?
     private let effortOptions: [String]
     private let serverHealth: ServerHealth
+    /// What asking after the server's health throws, for a server that is not there, or one that
+    /// wants a password it was not given.
+    private let healthFailure: AgentError?
     private let quota: UsageQuota?
     private let analytics: UsageAnalyticsReport?
     private let additionalQuotas: [UsageQuota]
@@ -144,6 +147,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         defaultModelID: String? = nil,
         reasoningEffortOptions: [String] = [],
         health: ServerHealth = ServerHealth(healthy: true, version: "mock"),
+        healthFailure: AgentError? = nil,
         capabilities: BackendCapabilities? = nil,
         quota: UsageQuota? = nil,
         additionalQuotas: [UsageQuota] = [],
@@ -190,6 +194,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         self.defaultModelID = defaultModelID
         self.effortOptions = reasoningEffortOptions
         self.serverHealth = health
+        self.healthFailure = healthFailure
         self.quota = quota
         self.additionalQuotas = additionalQuotas
         self.usage = sessionUsage
@@ -360,7 +365,10 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         AgentCommand(name: "simplify", details: "Reuse, simplify and tidy the changed code", source: .skill),
     ]
 
-    public func health() async throws -> ServerHealth { serverHealth }
+    public func health() async throws -> ServerHealth {
+        if let healthFailure { throw healthFailure }
+        return serverHealth
+    }
     public func listSessions() async throws -> [AgentSession] { mutable.withLock { $0.sessions } }
 
     public func createSession(title: String?, directory: String?) async throws -> AgentSession {

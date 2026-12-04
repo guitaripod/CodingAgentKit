@@ -75,6 +75,25 @@
             }
         }
 
+        /// Saves a profile with exactly this password: nil removes the one it had. This is the
+        /// save for a server that moved (another port, another kind of server behind the same
+        /// entry), where the password it used to be reached with is not the new server's and
+        /// must not be sent to it. The file is written first, so a failure leaves the profile
+        /// as it was with the password it had.
+        public func replace(_ profile: ConnectionProfile, password: String?) throws {
+            try writeLock.withLock {
+                var stored = try file()
+                stored.replace(profile)
+                if let password {
+                    try keychain.setValue(password, for: profile.id)
+                    try write(stored)
+                } else {
+                    try write(stored)
+                    try keychain.removeValue(for: profile.id)
+                }
+            }
+        }
+
         /// Transactional so a partial failure leaves neither an orphaned Keychain
         /// secret nor an active-but-passwordless profile: the remaining list is
         /// computed first (a failing read aborts before any mutation), the secret
