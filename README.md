@@ -36,7 +36,7 @@ A coding agent on your own machine is worth reaching from every device you own. 
 ## Install
 
 ```swift
-.package(url: "https://github.com/guitaripod/CodingAgentKit.git", from: "0.85.0")
+.package(url: "https://github.com/guitaripod/CodingAgentKit.git", from: "0.86.0")
 ```
 
 Then depend on the umbrella, or just the pieces you need:

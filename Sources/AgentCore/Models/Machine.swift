@@ -543,8 +543,37 @@ public protocol MachineAgentHosting: Sendable {
     /// machine moved here from a server that gave conversations ids of its own (omp-bridge)
     /// answers this, so what a device kept under an old id can follow the conversation.
     func formerIDs(of agentID: String) async throws -> [String: String]
+    /// Turns off, on the server's machine, the service of the server this agent used to be
+    /// reached through (`opencode serve`, omp-bridge): stopped and kept from starting again,
+    /// its files left where they are. Asked once the agent's chats are reached through this
+    /// server. Nil where the server cannot do it, an older bridge among them.
+    func retireFormerServer(of agentID: String) async throws -> FormerServerState?
+    /// This server's password, for a device that proves it held the password of the server the
+    /// agent used to be reached through. Asked before the device is signed in here. Nil when the
+    /// proof is refused, when this server has no password to give or cannot be asked.
+    func key(provingFormerPassword password: String, of agentID: String) async throws -> String?
 }
 
 extension MachineAgentHosting {
     public func formerIDs(of agentID: String) async throws -> [String: String] { [:] }
+    public func retireFormerServer(of agentID: String) async throws -> FormerServerState? { nil }
+    public func key(provingFormerPassword password: String, of agentID: String) async throws -> String? { nil }
+}
+
+/// What became of a former server's service on its machine.
+public enum FormerServerState: String, Codable, Sendable, Hashable {
+    /// Up, or set to come up at the next login.
+    case running
+    /// Up and in the middle of a turn, which stopping it would end. The server that was asked
+    /// turns it off by itself once the turn is over; asking again says what became of it.
+    case busy
+    /// Stopped and kept from starting.
+    case off
+    /// No service of that name is on the machine.
+    case absent
+    /// A service of that name is there and its owner wrote it themselves: it was left alone.
+    case kept
+
+    /// Whether nothing of the former server is left to be turned off.
+    public var isSettled: Bool { self != .running && self != .busy }
 }

@@ -118,6 +118,9 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         var machineSchedules: [MachineSchedule]?
         var machineAgents: MachineAgentsReport?
         var formerIDs: [String: [String: String]] = [:]
+        var formerServers: [String: FormerServerState] = [:]
+        var formerServerRetirements: [String] = []
+        var formerProofs: [String: (password: String, key: String)] = [:]
         var signIns: [String: AgentSignInRelay] = [:]
         var machineExperts: [MachineExpert]?
         var expertNotes: [String: [ExpertNote]] = [:]

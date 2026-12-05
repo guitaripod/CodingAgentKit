@@ -97,6 +97,19 @@ private struct BRAgentID: Encodable {
     let id: String
 }
 
+private struct BRFormerServer: Decodable {
+    let state: String
+}
+
+private struct BRFormerProof: Encodable {
+    let agent: String
+    let password: String
+}
+
+private struct BRFormerKey: Decodable {
+    let key: String
+}
+
 private struct BRSignInStart: Encodable {
     let method: String
 }
@@ -218,6 +231,31 @@ extension BridgeBackend: MachineAgentHosting {
             return [:]
         }
     }
+
+    public func retireFormerServer(of agentID: String) async throws -> FormerServerState? {
+        do {
+            let data = try await http.send(
+                builder.request(.post, "/former-servers/\(Self.escaped(agentID))/retire"))
+            return FormerServerState(rawValue: try BridgeCoding.decoder.decode(BRFormerServer.self, from: data).state)
+        } catch AgentError.http(let status, _) where status == 404 {
+            return nil
+        }
+    }
+
+    public func key(provingFormerPassword password: String, of agentID: String) async throws -> String? {
+        do {
+            let proof = try BridgeCoding.encoder.encode(BRFormerProof(agent: agentID, password: password))
+            let data = try await http.send(builder.request(.post, "/pairing/former", body: proof))
+            let key = try BridgeCoding.decoder.decode(BRFormerKey.self, from: data).key
+            return key.isEmpty ? nil : key
+        } catch AgentError.http(let status, _) where Self.formerProofRefusals.contains(status) {
+            return nil
+        }
+    }
+
+    /// What a bridge answers a proof it does not take: the route is behind its door (a bridge
+    /// from before the route), the password is wrong, there is none to give, or too many tries.
+    private static let formerProofRefusals: Set<Int> = [401, 403, 404, 429]
 
     /// The models every agent this bridge hosts offers, as a catalog lists them: the agent's id is
     /// the provider, its name rides on each model. Learned once per catalog read so a send knows

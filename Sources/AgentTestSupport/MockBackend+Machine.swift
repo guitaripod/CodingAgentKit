@@ -84,6 +84,44 @@ extension MockBackend: MachineAgentHosting {
         withMachine { $0.formerIDs[agentID] = formerIDs }
     }
 
+    /// A running former server is turned off, any other state is answered as it is, and a
+    /// machine told nothing of the agent's former server cannot be asked, as an older bridge.
+    public func retireFormerServer(of agentID: String) async throws -> FormerServerState? {
+        withMachine { state in
+            state.formerServerRetirements.append(agentID)
+            guard let held = state.formerServers[agentID] else { return nil }
+            if held == .running { state.formerServers[agentID] = .off }
+            return state.formerServers[agentID]
+        }
+    }
+
+    /// What the service of an agent's former server is doing on this machine.
+    public func hold(formerServer state: FormerServerState, of agentID: String) {
+        withMachine { $0.formerServers[agentID] = state }
+    }
+
+    public func formerServer(of agentID: String) -> FormerServerState? {
+        withMachine { $0.formerServers[agentID] }
+    }
+
+    /// The agents whose former server this machine was asked to turn off, in the order asked.
+    public var formerServerRetirements: [String] {
+        withMachine { $0.formerServerRetirements }
+    }
+
+    public func key(provingFormerPassword password: String, of agentID: String) async throws -> String? {
+        withMachine { state in
+            guard let proof = state.formerProofs[agentID], proof.password == password else { return nil }
+            return proof.key
+        }
+    }
+
+    /// The key this server gives a device that proves it held `password` for the agent's former
+    /// server.
+    public func hold(key: String, forFormerPassword password: String, of agentID: String) {
+        withMachine { $0.formerProofs[agentID] = (password, key) }
+    }
+
     public func addAgent(_ id: String) async throws -> MachineAgent {
         try settle(id) { agent in
             agent.added = true

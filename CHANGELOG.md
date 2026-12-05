@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.86.0
+
+What follows a move to one server: the old server is turned off on its machine, and a device that holds only the old server's password is let into the bridge.
+
+### Added
+- **`MachineAgentHosting.retireFormerServer(of:)`**: asks a server to turn off, on its machine, the service of the server an agent used to be reached through. Answers **`FormerServerState`** (`running`, `busy`, `off`, `absent`, `kept`; `isSettled` once nothing is left to turn off), nil for a server that cannot, an older bridge among them. `busy` is a server in the middle of a turn: the bridge leaves it up and turns it off itself when the turn is over, and asking again says what became of it. `BridgeBackend` asks `POST /former-servers/:agent/retire` (claude-bridge 1.51.0).
+- **`MachineAgentHosting.key(provingFormerPassword:of:)`**: a server's password for a device that proves it held the password of the agent's former server, asked before the device is signed in. Nil when refused or not possible. `BridgeBackend` asks `POST /pairing/former`.
+- `MockBackend.hold(formerServer:of:)`, `formerServer(of:)`, `formerServerRetirements` and `hold(key:forFormerPassword:of:)` script both.
+
 ## 0.85.0
 
 One server. The Kit speaks to claude-bridge and, through it, to the agents the bridge hosts; the clients for `opencode serve` and omp-bridge are gone, and what is left of them is the little an app needs to move a saved server onto the machine's bridge. This release breaks source: the renames and removals are listed whole.
