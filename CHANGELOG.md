@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.86.1
+
+The server the Kit speaks to is called tailscode-server from its 1.52.0 on; until then it was claude-bridge. Nothing on the wire changed, and the Kit speaks to a server under either name.
+
+### Changed
+- The log category of `BridgeBackend`'s HTTP client is `tailscode-server` (was `claude-bridge`).
+- The CLI's abstract, the documentation and the test fixtures say the new name.
+
 ## 0.86.0
 
 What follows a move to one server: the old server is turned off on its machine, and a device that holds only the old server's password is let into the bridge.

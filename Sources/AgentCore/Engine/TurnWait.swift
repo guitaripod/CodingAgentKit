@@ -80,7 +80,7 @@ public struct TurnWaitResult: Sendable, Equatable, Codable {
     public var ending: Ending?
     public var title: String?
     public var toolCount: Int?
-    /// Background tasks the CLI still carries after the turn — claude-bridge only.
+    /// Background tasks the CLI still carries after the turn — tailscode-server only.
     public var background: Int?
     public var duration: TimeInterval?
     public var lastMessageID: String?

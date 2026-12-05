@@ -96,7 +96,7 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
     /// the clock of the device that looked. Nil when no device has marked the chat either way.
     public var readAt: Date?
     /// The ACP agent this conversation is with, when it is not the server's own agent — Hermes or
-    /// Gemini CLI hosted by a claude-bridge — by its id and its name. Nil for the server's own.
+    /// Gemini CLI hosted by a tailscode-server — by its id and its name. Nil for the server's own.
     public var agentID: String?
     public var agentName: String?
     /// A schedule on the machine made this conversation and runs into it.
@@ -108,11 +108,11 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
     public var isImported: Bool?
     /// What the answer that closed the last turn began with, as one plain line a list can quote
     /// on a row nobody has read. Nil while a turn is open, once the chat has been read, and from a
-    /// server that does not quote (opencode, a bridge before claude-bridge 1.26).
+    /// server that does not quote (opencode, a bridge before tailscode-server 1.26).
     public var lastWords: String?
     /// The conversation's own turn is open — narrower than ``isActive``, which agents or work left
     /// running between turns also make true. Nil from a server that does not say (opencode,
-    /// omp-bridge, a claude-bridge listing before it), where ``isActive`` is all there is.
+    /// omp-bridge, a tailscode-server listing before it), where ``isActive`` is all there is.
     public var turnOpen: Bool?
 
     /// The ``ConnectionProfile`` id of the machine this session came from, stamped by

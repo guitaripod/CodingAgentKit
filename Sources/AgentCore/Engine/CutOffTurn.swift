@@ -2,7 +2,7 @@ import Foundation
 
 /// A turn read as cut off from the transcript alone, for servers that cannot say so themselves.
 ///
-/// claude-bridge notices its own death: it comes back up, finds the turn it was in the middle of,
+/// tailscode-server notices its own death: it comes back up, finds the turn it was in the middle of,
 /// and reports it on a route. opencode records nothing to tell them apart — a killed turn and a
 /// running one leave the same message behind, created, with no completion and no error on it. So
 /// the reading has to come from the only party that watched both sides of the gap, which is this

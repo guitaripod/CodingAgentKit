@@ -3,7 +3,7 @@ import Foundation
 /// A stretch of a conversation under one title, as the server that keeps them reports it. A
 /// chapter begins where the server judged that the topic had moved on; a new name for the same
 /// stretch renames the chapter rather than starting another. Only a server that re-titles a
-/// conversation as it goes (claude-bridge 1.22 and later) keeps them.
+/// conversation as it goes (tailscode-server 1.22 and later) keeps them.
 public struct ConversationChapter: Sendable, Hashable, Codable {
     /// Who gave the chapter its current name. `kept` is the name a conversation already wore when
     /// its server began keeping chapters, which may describe its later stretch rather than its

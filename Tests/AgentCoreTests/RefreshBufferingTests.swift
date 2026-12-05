@@ -21,7 +21,7 @@ private let assistantShell = ChatMessage(
 private let toolPart = MessagePart(
     id: "t1", kind: .tool(ToolCall(id: "t1", name: "bash", status: .completed, output: "ok")))
 
-/// A turn shaped like claude-bridge's: text arrives only as deltas that name no part, a tool call
+/// A turn shaped like tailscode-server's: text arrives only as deltas that name no part, a tool call
 /// interrupts the first paragraph, and the answer resumes in a second one.
 private let script: [BackendEvent] = [
     .messageUpserted(userMessage, replaceParts: true),
@@ -49,7 +49,7 @@ private let snapshotAtFreeze: [ChatMessage] = [
 /// transcript fetch with whatever snapshot has been frozen — after waiting, when held, so a refetch
 /// can be made to straddle a chosen run of events.
 ///
-/// `mirrorsLiveTurn` makes it answer the way claude-bridge does instead: the bridge folds every
+/// `mirrorsLiveTurn` makes it answer the way tailscode-server does instead: the bridge folds every
 /// delta it broadcasts into the partial message it keeps for the running turn and appends that
 /// message to the transcript it serves, so its snapshot already contains everything the client
 /// buffered while the fetch was out.
@@ -184,7 +184,7 @@ private func drive(refetchingMidTurn: Bool, againstAMirroringServer mirroring: B
         #expect(refetched == undisturbed)
     }
 
-    /// Keeping the buffer is only half the rule. claude-bridge's own snapshot already contains
+    /// Keeping the buffer is only half the rule. tailscode-server's own snapshot already contains
     /// every delta it broadcast before it answered, so folding the buffer onto the server's version
     /// of the message the answer is being typed into writes the same sentence twice — the reader
     /// watches the paragraph they are on repeat itself. A message the stream is writing belongs to

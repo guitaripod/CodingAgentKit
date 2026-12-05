@@ -88,7 +88,7 @@ public struct MessageReducer: Sendable {
     /// Puts a delta that named no part where the answer is currently being written: on the end of
     /// the message's last part when that part is text, and in a new text block when it is not.
     ///
-    /// A backend whose deltas carry no part id (claude-bridge) can only be routed against the
+    /// A backend whose deltas carry no part id (tailscode-server) can only be routed against the
     /// transcript as it actually stands. A decoder counting text blocks of its own gets this right
     /// only while it has watched the whole message from its first token — open a chat mid-turn, or
     /// take a stream gap, and a fresh counter routes the live answer into the message's *first*

@@ -682,7 +682,7 @@ public struct ExpertBriefPreview: Codable, Sendable, Hashable {
     }
 }
 
-/// A server that keeps experts. claude-bridge does from protocol 1.
+/// A server that keeps experts. tailscode-server does from protocol 1.
 public protocol MachineExperts: Sendable {
     /// Nil when this server keeps no experts.
     func machineExperts() async throws -> [MachineExpert]?

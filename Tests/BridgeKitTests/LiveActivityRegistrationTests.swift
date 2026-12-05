@@ -4,7 +4,7 @@ import Testing
 
 @testable import BridgeKit
 
-@Suite("A Live Activity's registration as claude-bridge reads it")
+@Suite("A Live Activity's registration as tailscode-server reads it")
 struct LiveActivityRegistrationTests {
     private static func body(_ registration: LiveActivityRegistration) throws -> [String: Any] {
         let data = try BridgeCoding.encoder.encode(registration)

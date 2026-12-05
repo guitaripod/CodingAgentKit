@@ -13,7 +13,7 @@ import Testing
     @Test func aMacWithoutFullDiskAccessIsIncomplete() throws {
         let permissions = try decode(
             #"""
-            {"platform":"macos","host":"macbook","executable":"/Users/m/claude-bridge",
+            {"platform":"macos","host":"macbook","executable":"/Users/m/tailscode-server",
              "grants":[{"id":"fullDiskAccess","state":"missing"}],
              "requestedAt":"2026-09-24T09:30:00Z"}
             """#)

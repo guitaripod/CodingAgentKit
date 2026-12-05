@@ -263,7 +263,7 @@ public struct HTTPClient: Sendable {
             return made
         }
 
-        /// SSE streams idle for long stretches between turns (claude-bridge sends
+        /// SSE streams idle for long stretches between turns (tailscode-server sends
         /// no keepalives), so the stream transport needs generous timeouts — but a
         /// bounded inter-byte timeout is what detects half-open sockets (app
         /// suspension, dead VPN tunnels), so it can't be unlimited: a quiet
@@ -374,7 +374,7 @@ public struct HTTPClient: Sendable {
             try await send(request)
         }
 
-        /// SSE streams idle for long stretches between turns (claude-bridge sends
+        /// SSE streams idle for long stretches between turns (tailscode-server sends
         /// no keepalives), so the stream transport needs generous timeouts — but a
         /// bounded inter-byte timeout is what detects half-open sockets (app
         /// suspension, dead VPN tunnels), so it can't be unlimited: a quiet

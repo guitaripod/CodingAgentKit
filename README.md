@@ -1,6 +1,6 @@
 # CodingAgentKit
 
-A cross-platform Swift package for driving coding agents over HTTP + SSE. It speaks to one server, [claude-bridge](https://github.com/guitaripod/claude-bridge), and through it to three agents behind one unified model:
+A cross-platform Swift package for driving coding agents over HTTP + SSE. It speaks to one server, [tailscode-server](https://github.com/guitaripod/tailscode-server), and through it to three agents behind one unified model:
 
 - **Claude Code**: a subscription-billed Claude Code session as structured HTTP + SSE.
 - **opencode** and **Oh My Pi**: hosted by the bridge over the Agent Client Protocol, their own chats listed and run beside Claude's (`AgentSession.agentID`, `MachineAgentHosting`).
@@ -18,7 +18,7 @@ A coding agent on your own machine is worth reaching from every device you own. 
 | Product | Purpose |
 |---|---|
 | `AgentCore` | Transport (URLSession REST + SSE), unified models, `CodingAgentBackend`, `MessageReducer`, `AgentConversation`, protocols (`SecretStore`, `SessionCache`), swift-log facade. No backend specifics, no Apple-only imports. |
-| `BridgeKit` | Client for claude-bridge + event decoder + `BridgeBackend`, over one multiplexed SSE stream: Claude Code's chats and those of the agents the bridge hosts. |
+| `BridgeKit` | Client for tailscode-server + event decoder + `BridgeBackend`, over one multiplexed SSE stream: Claude Code's chats and those of the agents the bridge hosts. |
 | `FormerServerKit` | Reads the servers an app used to talk to (`opencode serve`, omp-bridge) for the one thing still asked of them: moving a saved server onto the machine's bridge (`FormerServer`). No chat is run through it. |
 | `DelegateKit` | Client for the delegate daemon (tiered task dispatcher): packets, runs, tier health, approvals, held patches (read, apply, discard), and the run event stream. |
 | `CodingAgentKit` | Umbrella that re-exports `AgentCore`, `BridgeKit`, `FormerServerKit` and `DelegateKit`. |
@@ -36,7 +36,7 @@ A coding agent on your own machine is worth reaching from every device you own. 
 ## Install
 
 ```swift
-.package(url: "https://github.com/guitaripod/CodingAgentKit.git", from: "0.86.0")
+.package(url: "https://github.com/guitaripod/CodingAgentKit.git", from: "0.86.1")
 ```
 
 Then depend on the umbrella, or just the pieces you need:
@@ -98,7 +98,7 @@ Beyond the flags, capability is also expressed as protocols a backend conforms t
 
 Model and reasoning effort are chosen **per prompt** via `SendPrompt.model` / `SendPrompt.reasoningEffort`, not applied as a standing session setting.
 
-| Capability | Flag | claude-bridge |
+| Capability | Flag | tailscode-server |
 |---|---|:-:|
 | File browsing (`FileBrowsingBackend`) | `supportsFileBrowsing` | ✅ ¹ |
 | Diffs | `supportsDiffs` | — |
@@ -138,8 +138,8 @@ Model and reasoning effort are chosen **per prompt** via `SendPrompt.model` / `S
 ⁴ Probe by calling `sessionSpend(_:)`, which returns `nil` when the backend cannot price a conversation.
 ⁵ What a hosted agent adds is said per conversation, never by the server's flags alone: a chat with opencode or Oh My Pi asks leave on a card (`ConversationState.pendingPermissions`), and a chat with opencode can be wound back (`ConversationState.canRevert`), which Claude's cannot.
 ⁶ Ask `turnWaitSupport()`. `turnWaitRequest(for:until:)` vends a fully authorised request with no side effect that the server answers only when the session's turn ends or stops for the person — made to be handed to a background `URLSession` owned by the system, which may re-send it — and `turnWaitResult(status:headers:body:sessionID:)` reads the answer. Ask for `until: .workSettles` and a bridge that holds it waits for the whole stretch — nothing running, carried or queued, and ten seconds of quiet — answering `TurnWaitResult.settled` true, with `duration` and `toolCount` covering all of it; an older bridge answers at the turn's end and leaves `settled` out. The bridges hold `GET /sessions/:id/wait` open; opencode 2.x has its own `POST /api/experimental/session/{id}/wait`; opencode 1.x has no way to wait without sending a prompt, so it is never offered one. A transport failure reads `.undetermined`, never `.serverTooOld`.
-⁷ No capability flag: `ConversationState.chapters` is adopted from every transcript read and every stream frame. claude-bridge 1.22+ serves chapters.
-⁸ Conformance to `MeasuredContext`: `measuredContext(for:)` asks claude-bridge's `GET /sessions/:id/context` what fills the window as the CLI itself counts it, and `nil` is "cannot say".
+⁷ No capability flag: `ConversationState.chapters` is adopted from every transcript read and every stream frame. tailscode-server 1.22+ serves chapters.
+⁸ Conformance to `MeasuredContext`: `measuredContext(for:)` asks tailscode-server's `GET /sessions/:id/context` what fills the window as the CLI itself counts it, and `nil` is "cannot say".
 
 ### Beyond messages
 
@@ -167,7 +167,7 @@ A transcript is more than text and tool calls, and the Kit models the rest as fi
 
 You don't have to type IP addresses. `AgentCore` ships discovery primitives:
 
-- **`ConnectionProbe`** classifies any base URL: `.ok(agentType:version:)` (claude-bridge from `/status`; a former server, `opencode serve` or omp-bridge, is still told apart so an app can move it onto the machine's bridge), `.authFailed`, `.unreachable`, or `.notAnAgentServer`. Unreachable probes are retried once. This is what `codeagent discover` uses.
+- **`ConnectionProbe`** classifies any base URL: `.ok(agentType:version:)` (tailscode-server from `/status`; a former server, `opencode serve` or omp-bridge, is still told apart so an app can move it onto the machine's bridge), `.authFailed`, `.unreachable`, or `.notAnAgentServer`. Unreachable probes are retried once. This is what `codeagent discover` uses.
 - **`TailscaleClient`** fetches your tailnet's devices from the Tailscale API, with either OAuth client credentials or a raw API token (`tskey-api-…`).
 - **`TailnetScanner`** probes every device's addresses and hostname on the bridge's port and the two a former server answered on (default `4098`, `4096`, `4099`; up to 16 concurrent probes) and returns ready-to-connect `Suggestion`s — backend type, version, and whether a password is required — deduplicated to one per server, preferring hostname-addressed, no-auth entries.
 
@@ -202,13 +202,13 @@ codeagent send "$(codeagent new)" "Summarize README.md"
 
 ## Running the server
 
-[claude-bridge](https://github.com/guitaripod/claude-bridge) on port 4098, one per machine. Its installer sets it up as a service and prints a pairing link; Basic auth user `claude`, configured here with `BRIDGE_HOST` and `BRIDGE_PASSWORD`. It finds opencode and Oh My Pi on the machine by itself and hosts them.
+[tailscode-server](https://github.com/guitaripod/tailscode-server) on port 4098, one per machine. Its installer sets it up as a service and prints a pairing link; Basic auth user `claude`, configured here with `BRIDGE_HOST` and `BRIDGE_PASSWORD`. It finds opencode and Oh My Pi on the machine by itself and hosts them.
 
 The service is reached over a private network (Tailscale recommended). Never expose it publicly.
 
 ## Security model
 
-Run the server bound to a private network. **Tailscale is the firewall**: point the Kit at the tailnet IP. claude-bridge admits a node signed into the same Tailscale account and asks anyone else for its password.
+Run the server bound to a private network. **Tailscale is the firewall**: point the Kit at the tailnet IP. tailscode-server admits a node signed into the same Tailscale account and asks anyone else for its password.
 
 Credential storage is abstracted behind `SecretStore` (an `EnvironmentSecretStore` ships in the core). An app supplies a Keychain implementation; the core never imports `Security`.
 
@@ -236,7 +236,7 @@ swift package --disable-sandbox generate-documentation --target AgentCore
 ## Used by
 
 - [Tailscode](https://github.com/guitaripod/Tailscode) — native clients for iOS (UIKit), Linux (GTK4) and macOS (AppKit), all built on this Kit.
-- [claude-bridge](https://github.com/guitaripod/claude-bridge): the server `BridgeKit` speaks to.
+- [tailscode-server](https://github.com/guitaripod/tailscode-server): the server `BridgeKit` speaks to It was called claude-bridge until 1.52.0.
 
 ## License
 

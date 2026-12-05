@@ -253,7 +253,7 @@ extension MockBackend: MachineExperts {
         let notes = state.expertNotes[expert.id] ?? []
         let live = notes.filter { $0.retired == nil }
         served.notebook = ExpertNotebookFacts(
-            path: expert.notebookPath ?? "~/.claude-bridge/experts/\(expert.id)/notebook",
+            path: expert.notebookPath ?? "~/.tailscode-server/experts/\(expert.id)/notebook",
             adopted: expert.notebookPath != nil, notes: live.count, stale: live.filter(\.stale).count,
             retired: notes.count - live.count)
         let tasks = state.sessions.filter { $0.expertID == expert.id }

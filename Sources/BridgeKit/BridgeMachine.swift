@@ -78,7 +78,7 @@ enum BridgeMachineRegistry {
     }
 }
 
-/// One row of claude-bridge's `/agents/models`.
+/// One row of tailscode-server's `/agents/models`.
 struct BRAgentModel: Decodable {
     let id: String
     let name: String

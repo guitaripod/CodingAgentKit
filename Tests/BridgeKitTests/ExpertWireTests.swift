@@ -4,7 +4,7 @@ import Testing
 
 @testable import BridgeKit
 
-/// The expert payloads in the shape claude-bridge writes them (sorted keys, ISO 8601 dates), with
+/// The expert payloads in the shape tailscode-server writes them (sorted keys, ISO 8601 dates), with
 /// a few fields from a later bridge this client does not know, which must be read past.
 @Suite struct ExpertWireTests {
     private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {

@@ -1114,7 +1114,7 @@ public actor AgentConversation {
     /// the refetch just installed.
     ///
     /// A message an answer is being typed into is a moving target, and the server's snapshot of one
-    /// is only a claim about where it had got to when it answered — claude-bridge folds every delta
+    /// is only a claim about where it had got to when it answered — tailscode-server folds every delta
     /// it broadcasts into the partial message it serves, so its snapshot already carries text this
     /// buffer is about to replay, and a backend that stores parts as they stream is no different.
     /// Replaying the buffer on top of the server's version therefore writes the same sentence
@@ -1435,7 +1435,7 @@ public actor AgentConversation {
     /// Live streaming activity on an unfinished assistant message means a turn
     /// is in flight — some backends (opencode) never send an explicit running
     /// status, so it has to be inferred or clients never see a busy state.
-    /// Backends that never stamp `completedAt` (claude-bridge) get no upsert
+    /// Backends that never stamp `completedAt` (tailscode-server) get no upsert
     /// inference at all: there a nil `completedAt` is meaningless, and a late
     /// message upsert landing after the terminal idle would re-arm a running
     /// state that nothing could ever clear again. Text deltas still count —
@@ -1504,7 +1504,7 @@ public actor AgentConversation {
     ///
     /// A server that says outright whether a turn is open is believed over the shape of its
     /// transcript. That is the only way a backend that never stamps completion can be settled at
-    /// all: on claude-bridge every assistant message looks the same finished or half-written, so
+    /// all: on tailscode-server every assistant message looks the same finished or half-written, so
     /// a turn end the stream lost — a phone asleep for the one frame that mattered — used to leave
     /// the conversation busy forever, and a turn another device started left it idle just as long.
     private func deriveStatusFromTranscript(reported: BackendStatus?) {

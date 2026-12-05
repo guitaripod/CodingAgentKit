@@ -6,7 +6,7 @@ import Foundation
 struct CodeAgent: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "codeagent",
-        abstract: "Cross-platform CLI for a claude-bridge and the agents it hosts, over HTTP and SSE.",
+        abstract: "Cross-platform CLI for a tailscode-server and the agents it hosts, over HTTP and SSE.",
         subcommands: [
             Health.self, Discover.self, Sessions.self, New.self, Send.self, Stream.self, Files.self,
             Find.self, Providers.self,

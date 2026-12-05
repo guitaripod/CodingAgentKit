@@ -98,7 +98,7 @@ public struct BridgeBackend: CodingAgentBackend {
 
     public init(config: ServerConfig) {
         self.init(
-            config: config, http: HTTPClient(policy: config.policy, logger: AgentLog.logger("claude-bridge")))
+            config: config, http: HTTPClient(policy: config.policy, logger: AgentLog.logger("tailscode-server")))
     }
 
     init(config: ServerConfig, http: HTTPClient) {
@@ -337,7 +337,7 @@ public struct BridgeBackend: CodingAgentBackend {
     }
 
     /// A hosted agent's conversation takes the agent's own commands (`GET /agents/:id/commands`,
-    /// claude-bridge 1.46.0), never Claude Code's. A bridge older than the route answers 404,
+    /// tailscode-server 1.46.0), never Claude Code's. A bridge older than the route answers 404,
     /// which reads as none.
     public func availableCommands(directory: String?, agentID: String?) async throws -> [AgentCommand] {
         guard let agentID, !agentID.isEmpty else { return try await availableCommands(directory: directory) }
@@ -351,7 +351,7 @@ public struct BridgeBackend: CodingAgentBackend {
         return commands.compactMap(\.value)
     }
 
-    /// Answers leave a hosted agent asked for (claude-bridge 1.46.0). An ask the bridge no longer
+    /// Answers leave a hosted agent asked for (tailscode-server 1.46.0). An ask the bridge no longer
     /// holds was answered from another device or ended with its turn, and is answered either way.
     public func respond(to permission: PermissionRequest, decision: PermissionDecision) async throws {
         let body = try BridgeCoding.encoder.encode(BRPermissionAnswer(decision: decision.rawValue))
@@ -1232,7 +1232,7 @@ struct BRSendAttachment: Encodable {
     let dataBase64: String
 }
 
-/// Decodes claude-bridge SSE payloads into `BackendEvent`s.
+/// Decodes tailscode-server SSE payloads into `BackendEvent`s.
 ///
 /// The bridge streams each assistant text block as a run of `delta` frames that name only the
 /// message, so a delta is emitted with no part id at all and the reducer holding the real
@@ -1741,7 +1741,7 @@ extension BridgeBackend {
 }
 
 /// `POST /presence`, `GET /presence` and `GET /presence/wait`: the desks a bridge keeps, the same
-/// routes on claude-bridge and omp-bridge. A bridge built before them answers 404, which reads as
+/// routes on tailscode-server and omp-bridge. A bridge built before them answers 404, which reads as
 /// "keeps no desks" rather than as a failure.
 extension BridgeBackend {
     public func reportDesk(_ report: DeskReport) async throws -> Bool {
@@ -1819,7 +1819,7 @@ actor BridgeWaitSupport {
 }
 
 /// `GET /sessions/:id/wait`: a long-held request that answers only once the session's turn ends or
-/// needs the person, identical on claude-bridge and omp-bridge — both agent types share this one
+/// needs the person, identical on tailscode-server and omp-bridge — both agent types share this one
 /// implementation.
 extension BridgeBackend {
     public func turnWaitRequest(for sessionID: String) async throws -> TurnWaitRequest? {

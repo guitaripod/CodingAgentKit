@@ -24,7 +24,7 @@ private func sample(_ answer: String) -> [ChatMessage] {
 }
 
 /// A server whose transport is shared and whose transcript never stamps completion — the shape of
-/// claude-bridge. Events are delivered only to a live subscription and dropped otherwise, which is
+/// tailscode-server. Events are delivered only to a live subscription and dropped otherwise, which is
 /// what a shared socket does with frames published while a conversation is between subscriptions;
 /// a read can be made slow; and the server can say outright whether a turn is open, both on the
 /// transcript and on the session's record.

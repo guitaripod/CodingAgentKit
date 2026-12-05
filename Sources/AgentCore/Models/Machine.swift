@@ -237,7 +237,7 @@ public struct ScheduleChange: Codable, Sendable, Hashable {
     }
 }
 
-/// An agent a machine can run besides its own: an ACP agent a claude-bridge hosts.
+/// An agent a machine can run besides its own: an ACP agent a tailscode-server hosts.
 public struct MachineAgent: Codable, Sendable, Hashable, Identifiable {
     public enum State: String, Codable, Sendable, Hashable {
         case ready, checking, installing, notAdded, needsBrain, needsKey, needsSignIn, missingRuntime
@@ -514,7 +514,7 @@ public struct AgentBrainChoice: Codable, Sendable, Hashable {
     }
 }
 
-/// A server that keeps schedules and asks them itself. claude-bridge and omp-bridge do.
+/// A server that keeps schedules and asks them itself. tailscode-server and omp-bridge do.
 public protocol MachineScheduling: Sendable {
     /// Nil when this server cannot say — it keeps no schedules.
     func machineSchedules() async throws -> [MachineSchedule]?
@@ -524,7 +524,7 @@ public protocol MachineScheduling: Sendable {
     func runSchedule(_ id: String) async throws -> MachineSchedule
 }
 
-/// A server that hosts ACP agents beside its own. claude-bridge does.
+/// A server that hosts ACP agents beside its own. tailscode-server does.
 public protocol MachineAgentHosting: Sendable {
     /// Nil when this server hosts no other agents.
     func machineAgents(refreshBrains: Bool) async throws -> MachineAgentsReport?

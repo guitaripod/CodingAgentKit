@@ -125,7 +125,7 @@ struct BRQueueEdit: Encodable {
     let effort: String?
 }
 
-/// The shared queue: claude-bridge and omp-bridge speak it identically, so both agent types get
+/// The shared queue: tailscode-server and omp-bridge speak it identically, so both agent types get
 /// it from this one implementation.
 extension BridgeBackend {
     /// Reads `/status` for `"queue": 1` unless an answer is still fresh. A bridge built before the
