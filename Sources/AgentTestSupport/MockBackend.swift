@@ -117,6 +117,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         var queueResumes = 0
         var machineSchedules: [MachineSchedule]?
         var machineAgents: MachineAgentsReport?
+        var machineCores: MachineCores?
         var formerIDs: [String: [String: String]] = [:]
         var formerServers: [String: FormerServerState] = [:]
         var formerServerRetirements: [String] = []

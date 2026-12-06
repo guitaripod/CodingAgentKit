@@ -224,3 +224,40 @@ extension MockBackend: MachineAgentHosting {
         }
     }
 }
+
+extension MockBackend: CoreYieldingBackend {
+    /// Gives the demo machine processors to show; nil keeps it a server too old for the routes.
+    public func setMachineCores(_ cores: MachineCores?) {
+        withMachine { $0.machineCores = cores }
+    }
+
+    public func machineCores() async throws -> MachineCores? {
+        withMachine { $0.machineCores }
+    }
+
+    public func setCoreYield(_ enabled: Bool) async throws -> MachineCores? {
+        withMachine { state in
+            guard var cores = state.machineCores, cores.canYield else { return state.machineCores }
+            cores.yielding = enabled
+            cores.agents = (enabled ? cores.efficient : cores.cpus).map(\.id)
+            state.machineCores = cores
+            return cores
+        }
+    }
+
+    /// Answers after as long as a real machine takes, with a fast core at one and an efficient
+    /// one at about two thirds of it, each a little apart from its neighbours.
+    public func probeCores() async throws -> MachineCores? {
+        try await Task.sleep(for: .milliseconds(1800))
+        return withMachine { state in
+            guard var cores = state.machineCores else { return nil }
+            let scores = cores.cpus.map { cpu in
+                let wobble = Double((cpu.id * 37) % 9) / 1000
+                return MachineCores.Score(id: cpu.id, score: cpu.isEfficient ? 0.645 + wobble : 0.99 + wobble / 9)
+            }
+            cores.probe = MachineCores.Probe(at: Date(), scores: scores)
+            state.machineCores = cores
+            return cores
+        }
+    }
+}

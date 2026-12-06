@@ -1,0 +1,47 @@
+import AgentCore
+import Foundation
+import Testing
+
+@testable import BridgeKit
+
+@Suite struct MachineCoresDecodingTests {
+    private func decode(_ json: String) throws -> MachineCores {
+        try BridgeCoding.decoder.decode(MachineCores.self, from: Data(json.utf8))
+    }
+
+    /// The answer an Intel hybrid machine gives after a measurement, cut to two cores of each kind.
+    @Test func aHybridMachineCountsItsCoresAndWeighsThem() throws {
+        let cores = try decode(
+            #"""
+            {"platform":"linux","canYield":true,"yielding":true,"agents":[4,5],
+             "cpus":[{"id":0,"kind":"fast","core":0},{"id":1,"kind":"fast","core":0},
+                     {"id":2,"kind":"fast","core":2},{"id":3,"kind":"fast","core":2},
+                     {"id":4,"kind":"efficient","core":4},{"id":5,"kind":"efficient","core":5}],
+             "probe":{"at":"2026-12-06T12:47:08Z","scores":[
+               {"id":0,"score":1},{"id":1,"score":0.98},{"id":2,"score":0.99},{"id":3,"score":0.97},
+               {"id":4,"score":0.65},{"id":5,"score":0.64}]}}
+            """#)
+
+        #expect(cores.fastCoreCount == 2)
+        #expect(cores.efficientCoreCount == 2)
+        #expect(cores.efficient.map(\.id) == [4, 5])
+        let share = try #require(cores.efficientShare)
+        #expect(abs(share - 0.645 / 0.985) < 0.0001)
+    }
+
+    /// A server that has not measured, or a Mac that cannot yield, says less and still reads.
+    @Test func anAnswerWithoutAMeasurementHasNoShare() throws {
+        let cores = try decode(#"{"platform":"macos","cpus":[],"canYield":false,"yielding":false,"agents":[]}"#)
+        #expect(!cores.canYield)
+        #expect(cores.efficientShare == nil)
+        #expect(cores.probe == nil)
+    }
+
+    /// A kind this build has never heard of is not efficient, so it is never counted as freed.
+    @Test func anUnknownKindIsNotEfficient() throws {
+        let cores = try decode(
+            #"{"cpus":[{"id":0,"kind":"turbo","core":0}],"canYield":false,"yielding":false,"agents":[0]}"#)
+        #expect(cores.efficient.isEmpty)
+        #expect(cores.fast.map(\.id) == [0])
+    }
+}

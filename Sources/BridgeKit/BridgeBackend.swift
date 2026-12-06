@@ -1639,6 +1639,35 @@ extension BridgeBackend: PermissionReportingBackend {
     }
 }
 
+/// The server can leave the fast cores of a hybrid processor to the person at the machine, and
+/// time each core so the choice is made on that machine's own numbers.
+extension BridgeBackend: CoreYieldingBackend {
+    public func machineCores() async throws -> MachineCores? {
+        try await cores { try await http.send(builder.request(.get, "/cores")) }
+    }
+
+    public func setCoreYield(_ enabled: Bool) async throws -> MachineCores? {
+        let body = try BridgeCoding.encoder.encode(BRCoreYield(enabled: enabled))
+        return try await cores { try await http.send(builder.request(.post, "/cores/yield", body: body)) }
+    }
+
+    public func probeCores() async throws -> MachineCores? {
+        try await cores { try await http.send(builder.request(.post, "/cores/probe")) }
+    }
+
+    private func cores(_ send: () async throws -> Data) async throws -> MachineCores? {
+        do {
+            return try BridgeCoding.decoder.decode(MachineCores.self, from: await send())
+        } catch AgentError.http(let status, _) where status == 404 {
+            return nil
+        }
+    }
+}
+
+struct BRCoreYield: Encodable {
+    let enabled: Bool
+}
+
 struct BRPermissionRequest: Encodable {
     let id: String
 }

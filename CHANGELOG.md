@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.87.0
+
+### Added
+- `MachineCores` and `CoreYieldingBackend`: a server's processors (fast and efficient, grouped by physical core), whether its agents leave the fast ones to the person (`setCoreYield`), and a measurement of every core alone (`probeCores`), with `efficientShare` for what an efficient core does against a fast one. `BridgeBackend` speaks it to tailscode-server 1.53.0 and answers nil to an older server; `MockBackend.setMachineCores` gives the demo machine processors.
+
 ## 0.86.2
 
 ### Fixed
