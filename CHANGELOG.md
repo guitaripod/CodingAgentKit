@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.88.0
+
+### Added
+- `MachineCores.away` and `CoreYieldingBackend.setCoreAway(enabled:after:)`: the second switch, under leaving the fast cores free, that lends them back to agents while the person is away from the machine (`Away`: whether a desktop session is there to say so, the switch, how many seconds of nobody count as away from `Away.choices`, whether the person is away now and since when; `isAwayNow`). `BridgeBackend` speaks `POST /cores/away` of tailscode-server 1.55.0; `MockBackend` keeps the switch.
+
 ## 0.87.0
 
 ### Added

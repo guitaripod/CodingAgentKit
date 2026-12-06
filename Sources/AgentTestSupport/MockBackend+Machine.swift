@@ -239,7 +239,23 @@ extension MockBackend: CoreYieldingBackend {
         withMachine { state in
             guard var cores = state.machineCores, cores.canYield else { return state.machineCores }
             cores.yielding = enabled
-            cores.agents = (enabled ? cores.efficient : cores.cpus).map(\.id)
+            cores.agents = (enabled && cores.away?.isAway != true ? cores.efficient : cores.cpus).map(\.id)
+            state.machineCores = cores
+            return cores
+        }
+    }
+
+    public func setCoreAway(enabled: Bool?, after: Int?) async throws -> MachineCores? {
+        withMachine { state in
+            guard var cores = state.machineCores, cores.canYield else { return state.machineCores }
+            var away = cores.away ?? MachineCores.Away(available: true, enabled: false, after: 300, isAway: false)
+            if let enabled { away.enabled = enabled }
+            if let after {
+                away.after = MachineCores.Away.choices.min { abs($0 - after) < abs($1 - after) } ?? 300
+            }
+            if !away.enabled { away.isAway = false }
+            cores.away = away
+            cores.agents = (cores.yielding && !away.isAway ? cores.efficient : cores.cpus).map(\.id)
             state.machineCores = cores
             return cores
         }

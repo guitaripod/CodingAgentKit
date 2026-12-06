@@ -44,4 +44,17 @@ import Testing
         #expect(cores.efficient.isEmpty)
         #expect(cores.fast.map(\.id) == [0])
     }
+
+    /// The second switch as a 1.55.0 server reports it while the person is away.
+    @Test func theAwaySwitchReadsBack() throws {
+        let cores = try decode(
+            #"""
+            {"canYield":true,"yielding":true,"agents":[0,1],
+             "cpus":[{"id":0,"kind":"fast","core":0},{"id":1,"kind":"efficient","core":1}],
+             "away":{"available":true,"enabled":true,"after":300,"isAway":true,"since":"2026-12-06T14:37:29Z"}}
+            """#)
+        let away = try #require(cores.away)
+        #expect(away.enabled && away.isAway && away.after == 300 && away.since != nil)
+        #expect(cores.isAwayNow)
+    }
 }

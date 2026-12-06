@@ -45,6 +45,31 @@ public struct MachineCores: Sendable, Hashable, Codable {
         }
     }
 
+    /// The second switch: while the person is away from the machine, agents get every core.
+    /// What counts as away is the desktop's word: nobody at the keyboard, mouse or pad for
+    /// `after` seconds with nothing holding the screen awake, or a locked screen.
+    public struct Away: Sendable, Hashable, Codable {
+        /// A desktop session is there to say when the person steps away; without one (a machine
+        /// nobody is logged in to) the switch can be set but nothing will flip it.
+        public var available: Bool
+        public var enabled: Bool
+        public var after: Int
+        /// Away right now, so agents run on every core.
+        public var isAway: Bool
+        public var since: Date?
+
+        /// The times a server offers, shortest first.
+        public static let choices = [60, 120, 300, 600, 900, 1800, 3600]
+
+        public init(available: Bool, enabled: Bool, after: Int, isAway: Bool, since: Date? = nil) {
+            self.available = available
+            self.enabled = enabled
+            self.after = after
+            self.isAway = isAway
+            self.since = since
+        }
+    }
+
     public var platform: String?
     public var cpus: [CPU]
     public var canYield: Bool
@@ -52,9 +77,12 @@ public struct MachineCores: Sendable, Hashable, Codable {
     /// The processors the server's work may run on right now, whoever set that.
     public var agents: [Int]
     public var probe: Probe?
+    /// Absent on a server too old for the second switch.
+    public var away: Away?
 
     public init(
-        platform: String?, cpus: [CPU], canYield: Bool, yielding: Bool, agents: [Int], probe: Probe? = nil
+        platform: String?, cpus: [CPU], canYield: Bool, yielding: Bool, agents: [Int], probe: Probe? = nil,
+        away: Away? = nil
     ) {
         self.platform = platform
         self.cpus = cpus
@@ -62,7 +90,11 @@ public struct MachineCores: Sendable, Hashable, Codable {
         self.yielding = yielding
         self.agents = agents
         self.probe = probe
+        self.away = away
     }
+
+    /// The person stepped away and agents have every core for now.
+    public var isAwayNow: Bool { self.yielding && away?.isAway == true }
 
     public var fast: [CPU] { cpus.filter { !$0.isEfficient } }
     public var efficient: [CPU] { cpus.filter(\.isEfficient) }
@@ -99,6 +131,7 @@ public struct MachineCores: Sendable, Hashable, Codable {
         yielding = (try? container.decodeIfPresent(Bool.self, forKey: .yielding)) ?? false
         agents = (try? container.decodeIfPresent([Int].self, forKey: .agents)) ?? []
         probe = try? container.decodeIfPresent(Probe.self, forKey: .probe)
+        away = try? container.decodeIfPresent(Away.self, forKey: .away)
     }
 }
 
@@ -110,4 +143,7 @@ public protocol CoreYieldingBackend: CodingAgentBackend {
     func setCoreYield(_ enabled: Bool) async throws -> MachineCores?
     /// Times every core alone, a few seconds on the server, and returns the whole picture.
     func probeCores() async throws -> MachineCores?
+    /// The second switch, either part alone: whether agents take every core while the person is
+    /// away, and after how many seconds of nobody there (snapped to `Away.choices`).
+    func setCoreAway(enabled: Bool?, after: Int?) async throws -> MachineCores?
 }
