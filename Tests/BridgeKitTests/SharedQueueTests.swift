@@ -426,3 +426,39 @@ private let itemJSON =
         #expect(snapshot.queue == nil)
     }
 }
+
+@Suite struct QueuedModelTests {
+    @Test func aQueuedMessageNamesAHostedAgentsModelAsASentOneDoes() async throws {
+        let host = "queued-agent-model.test"
+        let bridge = QueueBridge.named(host)
+        bridge.publish(200, #"{"healthy":true,"queue":1}"#, at: "/status")
+        bridge.publish(
+            200,
+            #"[{"id":"opencode-go/deepseek-v4.1-flash","name":"DeepSeek V4.1 Flash","provider":"opencode","providerName":"opencode"}]"#,
+            at: "/agents/models")
+        bridge.publish(
+            200, #"{"started":false,"queue":[],"paused":false}"#, method: "POST", at: "/sessions/s1/queue")
+        bridge.publish(200, #"{"queue":[],"paused":false}"#, method: "PATCH", at: "/sessions/s1/queue/a")
+        let backend = backend(host: host)
+        _ = try await backend.agentModels()
+        let hosted = ModelSelection(providerID: "opencode", modelID: "opencode-go/deepseek-v4.1-flash")
+
+        _ = try await backend.enqueue(
+            sessionID: "s1", prompt: EnqueuePrompt(id: "a", prompt: SendPrompt(text: "next", model: hosted)))
+        #expect(
+            bridge.lastBody("POST", "/sessions/s1/queue")?["model"] as? String
+                == "opencode/opencode-go/deepseek-v4.1-flash")
+
+        _ = try await backend.editQueued(
+            sessionID: "s1", id: "a", edit: QueuedPromptEdit(text: "next one", model: hosted))
+        #expect(
+            bridge.lastBody("PATCH", "/sessions/s1/queue/a")?["model"] as? String
+                == "opencode/opencode-go/deepseek-v4.1-flash")
+
+        _ = try await backend.enqueue(
+            sessionID: "s1",
+            prompt: EnqueuePrompt(
+                id: "b", prompt: SendPrompt(text: "claude", model: ModelSelection(providerID: "anthropic", modelID: "opus"))))
+        #expect(bridge.lastBody("POST", "/sessions/s1/queue")?["model"] as? String == "opus")
+    }
+}

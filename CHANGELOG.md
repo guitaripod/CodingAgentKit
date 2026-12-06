@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.86.2
+
+### Fixed
+- A message queued behind a running turn, or a queued message whose model was changed, names a hosted agent's model the way a sent message does (`opencode/opencode-go/deepseek-v4.1-flash`), not by its bare id. The server read the bare id's first part as another agent and refused the turn the queued message started ("This conversation is with opencode. Carry it to go on with another.").
+
 ## 0.86.1
 
 The server the Kit speaks to is called tailscode-server from its 1.52.0 on; until then it was claude-bridge. Nothing on the wire changed, and the Kit speaks to a server under either name.
