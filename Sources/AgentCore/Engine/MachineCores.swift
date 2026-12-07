@@ -57,16 +57,39 @@ public struct MachineCores: Sendable, Hashable, Codable {
         /// Away right now, so agents run on every core.
         public var isAway: Bool
         public var since: Date?
+        /// A locked screen counts as away at once; absent before 1.58.0, which always counted it.
+        public var onLock: Bool?
+        /// A film or game keeping the screen awake counts as the person being here; absent before
+        /// 1.58.0, which always counted it.
+        public var holds: Bool?
+        /// The desktop can tell input apart from something holding the screen awake, so `holds`
+        /// can be turned off.
+        public var canIgnoreHolds: Bool?
 
-        /// The times a server offers, shortest first.
-        public static let choices = [60, 120, 300, 600, 900, 1800, 3600]
+        /// The times a 1.58.0 server offers, shortest first.
+        public static let choices = [60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200]
+        /// The times a server before 1.58.0 offers, which snaps anything else to one of them.
+        public static let earlierChoices = [60, 120, 300, 600, 900, 1800, 3600]
 
-        public init(available: Bool, enabled: Bool, after: Int, isAway: Bool, since: Date? = nil) {
+        /// Whether this server takes the lock and wake-hold choices.
+        public var offersChoices: Bool { onLock != nil && holds != nil }
+        public var countsLock: Bool { onLock ?? true }
+        public var countsHolds: Bool { holds ?? true }
+        /// The times this server offers: the finer set once it takes the newer choices.
+        public var offeredTimes: [Int] { offersChoices ? Self.choices : Self.earlierChoices }
+
+        public init(
+            available: Bool, enabled: Bool, after: Int, isAway: Bool, since: Date? = nil, onLock: Bool? = nil,
+            holds: Bool? = nil, canIgnoreHolds: Bool? = nil
+        ) {
             self.available = available
             self.enabled = enabled
             self.after = after
             self.isAway = isAway
             self.since = since
+            self.onLock = onLock
+            self.holds = holds
+            self.canIgnoreHolds = canIgnoreHolds
         }
     }
 
@@ -79,10 +102,15 @@ public struct MachineCores: Sendable, Hashable, Codable {
     public var probe: Probe?
     /// Absent on a server too old for the second switch.
     public var away: Away?
+    /// Fast physical cores agents may also use while the person is here, counted from the last;
+    /// absent on a server before 1.58.0, which lends none.
+    public var lend: Int?
+    /// Fast physical cores the server could lend; `lend` is at most one fewer.
+    public var fastCores: Int?
 
     public init(
         platform: String?, cpus: [CPU], canYield: Bool, yielding: Bool, agents: [Int], probe: Probe? = nil,
-        away: Away? = nil
+        away: Away? = nil, lend: Int? = nil, fastCores: Int? = nil
     ) {
         self.platform = platform
         self.cpus = cpus
@@ -91,6 +119,19 @@ public struct MachineCores: Sendable, Hashable, Codable {
         self.agents = agents
         self.probe = probe
         self.away = away
+        self.lend = lend
+        self.fastCores = fastCores
+    }
+
+    /// The server can lend fast cores, and has more than one to lend from.
+    public var canLend: Bool { lend != nil && (fastCores ?? 0) > 1 }
+    /// The most fast cores agents may borrow: all but one, so the person always keeps a fast core.
+    public var mostLent: Int { max((fastCores ?? 0) - 1, 0) }
+    /// Fast processors agents use right now while the person is here.
+    public var lentCPUs: [CPU] {
+        guard yielding, !isAwayNow else { return [] }
+        let agents = Set(self.agents)
+        return fast.filter { agents.contains($0.id) }
     }
 
     /// The person stepped away and agents have every core for now.
@@ -132,6 +173,8 @@ public struct MachineCores: Sendable, Hashable, Codable {
         agents = (try? container.decodeIfPresent([Int].self, forKey: .agents)) ?? []
         probe = try? container.decodeIfPresent(Probe.self, forKey: .probe)
         away = try? container.decodeIfPresent(Away.self, forKey: .away)
+        lend = try? container.decodeIfPresent(Int.self, forKey: .lend)
+        fastCores = try? container.decodeIfPresent(Int.self, forKey: .fastCores)
     }
 }
 
@@ -141,9 +184,18 @@ public struct MachineCores: Sendable, Hashable, Codable {
 public protocol CoreYieldingBackend: CodingAgentBackend {
     func machineCores() async throws -> MachineCores?
     func setCoreYield(_ enabled: Bool) async throws -> MachineCores?
+    /// How many fast physical cores agents may also use while the person is here, from the last.
+    func setCoreLend(_ cores: Int) async throws -> MachineCores?
     /// Times every core alone, a few seconds on the server, and returns the whole picture.
     func probeCores() async throws -> MachineCores?
-    /// The second switch, either part alone: whether agents take every core while the person is
-    /// away, and after how many seconds of nobody there (snapped to `Away.choices`).
-    func setCoreAway(enabled: Bool?, after: Int?) async throws -> MachineCores?
+    /// The second switch, each part alone: whether agents take every core while the person is
+    /// away, after how many seconds of nobody there (snapped to the server's times), whether a
+    /// locked screen counts, and whether a film or game keeping the screen awake counts as there.
+    func setCoreAway(enabled: Bool?, after: Int?, onLock: Bool?, holds: Bool?) async throws -> MachineCores?
+}
+
+extension CoreYieldingBackend {
+    public func setCoreAway(enabled: Bool?, after: Int?) async throws -> MachineCores? {
+        try await setCoreAway(enabled: enabled, after: after, onLock: nil, holds: nil)
+    }
 }

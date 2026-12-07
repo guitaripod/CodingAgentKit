@@ -239,23 +239,44 @@ extension MockBackend: CoreYieldingBackend {
         withMachine { state in
             guard var cores = state.machineCores, cores.canYield else { return state.machineCores }
             cores.yielding = enabled
-            cores.agents = (enabled && cores.away?.isAway != true ? cores.efficient : cores.cpus).map(\.id)
+            cores.agents = Self.agents(of: cores)
             state.machineCores = cores
             return cores
         }
     }
 
-    public func setCoreAway(enabled: Bool?, after: Int?) async throws -> MachineCores? {
+    public func setCoreLend(_ lent: Int) async throws -> MachineCores? {
+        withMachine { state in
+            guard var cores = state.machineCores, cores.canYield else { return state.machineCores }
+            cores.fastCores = cores.fastCores ?? cores.fastCoreCount
+            cores.lend = min(max(lent, 0), cores.mostLent)
+            cores.agents = Self.agents(of: cores)
+            state.machineCores = cores
+            return cores
+        }
+    }
+
+    /// Where a real server would put agents: the efficient cores and the last `lend` fast physical
+    /// cores while the person is here, every core otherwise.
+    private static func agents(of cores: MachineCores) -> [Int] {
+        guard cores.yielding, cores.away?.isAway != true else { return cores.cpus.map(\.id) }
+        let lentCores = Set(Set(cores.fast.map(\.core)).sorted(by: >).prefix(cores.lend ?? 0))
+        return (cores.efficient + cores.fast.filter { lentCores.contains($0.core) }).map(\.id).sorted()
+    }
+
+    public func setCoreAway(enabled: Bool?, after: Int?, onLock: Bool?, holds: Bool?) async throws -> MachineCores? {
         withMachine { state in
             guard var cores = state.machineCores, cores.canYield else { return state.machineCores }
             var away = cores.away ?? MachineCores.Away(available: true, enabled: false, after: 300, isAway: false)
             if let enabled { away.enabled = enabled }
             if let after {
-                away.after = MachineCores.Away.choices.min { abs($0 - after) < abs($1 - after) } ?? 300
+                away.after = away.offeredTimes.min { abs($0 - after) < abs($1 - after) } ?? 300
             }
+            if let onLock { away.onLock = onLock }
+            if let holds { away.holds = holds }
             if !away.enabled { away.isAway = false }
             cores.away = away
-            cores.agents = (cores.yielding && !away.isAway ? cores.efficient : cores.cpus).map(\.id)
+            cores.agents = Self.agents(of: cores)
             state.machineCores = cores
             return cores
         }

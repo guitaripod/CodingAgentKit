@@ -56,5 +56,26 @@ import Testing
         let away = try #require(cores.away)
         #expect(away.enabled && away.isAway && away.after == 300 && away.since != nil)
         #expect(cores.isAwayNow)
+        #expect(!away.offersChoices && away.countsLock && away.countsHolds)
+        #expect(away.offeredTimes == MachineCores.Away.earlierChoices)
+        #expect(!cores.canLend && cores.lentCPUs.isEmpty)
+    }
+
+    /// A 1.58.0 server lending one fast core while the person is here, with input-only idle on.
+    @Test func lentCoresAndTheAwayChoicesReadBack() throws {
+        let cores = try decode(
+            #"""
+            {"canYield":true,"yielding":true,"agents":[2,3,4],"lend":1,"fastCores":2,
+             "cpus":[{"id":0,"kind":"fast","core":0},{"id":1,"kind":"fast","core":0},
+                     {"id":2,"kind":"fast","core":2},{"id":3,"kind":"fast","core":2},
+                     {"id":4,"kind":"efficient","core":4}],
+             "away":{"available":true,"enabled":true,"after":180,"isAway":false,
+                     "onLock":false,"holds":false,"canIgnoreHolds":true}}
+            """#)
+        #expect(cores.canLend && cores.lend == 1 && cores.mostLent == 1)
+        #expect(cores.lentCPUs.map(\.id) == [2, 3])
+        let away = try #require(cores.away)
+        #expect(away.offersChoices && !away.countsLock && !away.countsHolds && away.canIgnoreHolds == true)
+        #expect(away.offeredTimes.contains(180))
     }
 }

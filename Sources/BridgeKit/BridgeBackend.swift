@@ -1647,7 +1647,7 @@ extension BridgeBackend: CoreYieldingBackend {
     }
 
     public func setCoreYield(_ enabled: Bool) async throws -> MachineCores? {
-        let body = try BridgeCoding.encoder.encode(BRCoreYield(enabled: enabled))
+        let body = try BridgeCoding.encoder.encode(BRCoreYield(enabled: enabled, lend: nil))
         return try await cores { try await http.send(builder.request(.post, "/cores/yield", body: body)) }
     }
 
@@ -1655,8 +1655,13 @@ extension BridgeBackend: CoreYieldingBackend {
         try await cores { try await http.send(builder.request(.post, "/cores/probe")) }
     }
 
-    public func setCoreAway(enabled: Bool?, after: Int?) async throws -> MachineCores? {
-        let body = try BridgeCoding.encoder.encode(BRCoreAway(enabled: enabled, after: after))
+    public func setCoreLend(_ cores: Int) async throws -> MachineCores? {
+        let body = try BridgeCoding.encoder.encode(BRCoreYield(enabled: nil, lend: cores))
+        return try await self.cores { try await http.send(builder.request(.post, "/cores/yield", body: body)) }
+    }
+
+    public func setCoreAway(enabled: Bool?, after: Int?, onLock: Bool?, holds: Bool?) async throws -> MachineCores? {
+        let body = try BridgeCoding.encoder.encode(BRCoreAway(enabled: enabled, after: after, onLock: onLock, holds: holds))
         return try await cores { try await http.send(builder.request(.post, "/cores/away", body: body)) }
     }
 
@@ -1670,12 +1675,15 @@ extension BridgeBackend: CoreYieldingBackend {
 }
 
 struct BRCoreYield: Encodable {
-    let enabled: Bool
+    let enabled: Bool?
+    let lend: Int?
 }
 
 struct BRCoreAway: Encodable {
     let enabled: Bool?
     let after: Int?
+    let onLock: Bool?
+    let holds: Bool?
 }
 
 struct BRPermissionRequest: Encodable {

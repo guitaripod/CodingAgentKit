@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.90.0
+
+### Added
+- `MachineCores.lend`, `fastCores`, `canLend`, `mostLent`, `lentCPUs` and `CoreYieldingBackend.setCoreLend(_:)`: a 1.58.0 server lends agents the last fast physical cores while the person is here, never all of them.
+- `MachineCores.Away.onLock`, `holds`, `canIgnoreHolds`, `offersChoices`, `countsLock`, `countsHolds` and `offeredTimes`: whether a locked screen counts as away, whether a film or game keeping the screen awake counts as the person being here, and the twelve away times from 1 minute to 2 hours (`choices`), with the seven earlier servers snap to kept as `earlierChoices`.
+
+### Changed
+- `CoreYieldingBackend.setCoreAway` takes `onLock` and `holds`; the two-argument form stays as an extension.
+
 ## 0.89.0
 
 ### Added
