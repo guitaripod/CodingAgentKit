@@ -1722,6 +1722,18 @@ extension BridgeBackend: SelfUpdatingBackend {
         }
     }
 
+    /// Asks the route that restarts without waiting for quiet (tailscode-server 1.56.0). A bridge
+    /// from before it answers `404`, and is never asked the waiting route in its place: a press
+    /// that says now and then waits for hours would be a press that lies.
+    public func restartServerNow() async throws -> ServerUpdate {
+        do {
+            return try await accepted("/restart/now", refusal: "restart itself")
+        } catch AgentError.http(let status, _) where status == 404 {
+            throw AgentError.unsupported(
+                "This server restarts only once nothing is running on it. Update it to restart it now.")
+        }
+    }
+
     public func setAutoUpdate(_ enabled: Bool) async throws -> ServerUpdate {
         let body = try BridgeCoding.encoder.encode(BRAutoUpdate(enabled: enabled))
         let data = try await http.send(builder.request(.post, "/update/auto", body: body))

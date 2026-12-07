@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.89.0
+
+### Added
+- `SelfUpdatingBackend.restartServerNow()`: asks a server to start over without waiting for its machine to go quiet, picking the turns it cuts off back up once it is running again. `BridgeBackend` speaks `POST /restart/now` of tailscode-server 1.56.0 and never falls back to the waiting route: a bridge from before it throws `AgentError.unsupported` saying to update it.
+
 ## 0.88.0
 
 ### Added

@@ -101,6 +101,32 @@ import Testing
         #expect(bridge.hitCount("/update/restart") - legacyBefore == 1)
     }
 
+    /// Restart now has a route of its own and never falls back to the waiting one: a bridge from
+    /// before it says so as unsupported rather than quietly waiting for hours.
+    @Test func restartNowAsksItsOwnRouteAndNeverTheWaitingOne() async throws {
+        let bridge = WaitBridge.shared
+        bridge.publish(202, #"{"version":"1.56.0","phase":"restarting"}"#, at: "/restart/now")
+        bridge.publish(202, #"{"version":"1.56.0","phase":"waiting"}"#, at: "/restart")
+        let backend = Self.backend()
+        let nowBefore = bridge.hitCount("/restart/now")
+        let waitingBefore = bridge.hitCount("/restart")
+
+        let status = try await backend.restartServerNow()
+
+        #expect(status.phase == .restarting)
+        #expect(bridge.hitCount("/restart/now") - nowBefore == 1)
+        #expect(bridge.hitCount("/restart") - waitingBefore == 0)
+
+        bridge.publish(404, nil, at: "/restart/now")
+        do {
+            _ = try await backend.restartServerNow()
+            Issue.record("A bridge without restart now answered as though it had it")
+        } catch AgentError.unsupported(let words) {
+            #expect(words.contains("Update it"))
+        }
+        #expect(bridge.hitCount("/restart") - waitingBefore == 0)
+    }
+
     /// A `500` is a real failure, so it throws. The fallback route would have answered and is
     /// published to prove it is not taken.
     @Test func aRealFailureThrowsAndNeverFallsBack() async throws {

@@ -403,6 +403,10 @@ public protocol SelfUpdatingBackend: CodingAgentBackend {
     /// No fetch and no rebuild — the machine waits until nothing is running on it and then hands
     /// itself to its supervisor, so a restart never takes a turn with it.
     func restartServer() async throws -> ServerUpdate
+    /// Asks the server to start over now, without waiting for its machine to go quiet: the turns it
+    /// cuts off are picked back up once it is running again. The press for a machine too busy to
+    /// ever be idle; a server that cannot throws ``AgentError/unsupported(_:)`` in its own words.
+    func restartServerNow() async throws -> ServerUpdate
     /// Turns unattended updating on or off *on the server*, which is where it belongs: a device-
     /// local flag would mean the machine only stays current while that device keeps asking.
     func setAutoUpdate(_ enabled: Bool) async throws -> ServerUpdate
@@ -414,6 +418,10 @@ extension SelfUpdatingBackend {
     }
 
     public func restartServer() async throws -> ServerUpdate {
+        throw AgentError.unsupported("This server cannot restart itself.")
+    }
+
+    public func restartServerNow() async throws -> ServerUpdate {
         throw AgentError.unsupported("This server cannot restart itself.")
     }
 
