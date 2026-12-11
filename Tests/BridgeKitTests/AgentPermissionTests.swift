@@ -153,6 +153,22 @@ private func ask(_ id: String, _ title: String) -> String {
         #expect(bridge.lastBody("POST", "/sessions/s1/message")?["mode"] == nil)
     }
 
+    @Test func aMessageCarriesTheReplyStyleItNamesOrTheAppsOwn() async throws {
+        let host = "reply-style.test"
+        let bridge = QueueBridge.named(host)
+        bridge.publish(202, #"{"ok":true,"queued":false}"#, method: "POST", at: "/sessions/s1/message")
+        let backend = backend(host: host)
+        defer { ReplyStyleSource.set(nil) }
+
+        try await backend.send(SendPrompt(text: "go"), to: "s1")
+        #expect(bridge.lastBody("POST", "/sessions/s1/message")?["replyStyle"] == nil)
+        ReplyStyleSource.set { $0 == "s1" ? "One line." : nil }
+        try await backend.send(SendPrompt(text: "go"), to: "s1")
+        #expect(bridge.lastBody("POST", "/sessions/s1/message")?["replyStyle"] as? String == "One line.")
+        try await backend.send(SendPrompt(text: "go", replyStyle: ""), to: "s1")
+        #expect(bridge.lastBody("POST", "/sessions/s1/message")?["replyStyle"] as? String == "")
+    }
+
     @Test func anAgentsRowListsTheWaysItWorks() throws {
         let row = #"{"id":"opencode","name":"opencode","source":"found","added":true,"state":"ready","modes":[{"id":"build","name":"Build"},{"id":"plan","name":"Plan","description":"Read-only"}],"currentMode":"build"}"#
         let agent = try BridgeCoding.decoder.decode(MachineAgent.self, from: Data(row.utf8))

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.93.0
+
+### Added
+- `SendPrompt.replyStyle` and `ReplyStyleSource`: a message can carry how long the person wants replies, in words the agent reads, and BridgeKit sends it to a tailscode-server 1.63.0, which keeps it as the conversation's from that message on. A send that names none asks the app's `ReplyStyleSource` by conversation id, so a message sent from anywhere carries it; an empty style clears the conversation's, and an older server ignores it.
+
 ## 0.92.0
 
 ### Added

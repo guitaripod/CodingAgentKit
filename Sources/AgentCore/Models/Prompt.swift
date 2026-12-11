@@ -41,19 +41,40 @@ public struct SendPrompt: Sendable, Hashable, Codable {
     public var reasoningEffort: String?
     public var agent: String?
     public var attachments: [PromptAttachment]
+    /// How long the person wants replies from this message on, in words the agent reads; empty
+    /// asks for no style, nil leaves the conversation's as it is. When nil, `ReplyStyleSource`
+    /// is asked.
+    public var replyStyle: String?
 
     public init(
         text: String,
         model: ModelSelection? = nil,
         reasoningEffort: String? = nil,
         agent: String? = nil,
-        attachments: [PromptAttachment] = []
+        attachments: [PromptAttachment] = [],
+        replyStyle: String? = nil
     ) {
         self.text = text
         self.model = model
         self.reasoningEffort = reasoningEffort
         self.agent = agent
         self.attachments = attachments
+        self.replyStyle = replyStyle
+    }
+}
+
+/// Where a send that names no reply style finds the person's, by conversation id: set once by an
+/// app, so a message sent from anywhere (a chat, a notification, a quick ask) carries it.
+public enum ReplyStyleSource {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var provider: (@Sendable (String) -> String?)?
+
+    public static func set(_ source: (@Sendable (String) -> String?)?) {
+        lock.withLock { provider = source }
+    }
+
+    public static func style(for sessionID: String) -> String? {
+        lock.withLock { provider }?(sessionID)
     }
 }
 

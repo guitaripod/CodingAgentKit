@@ -438,7 +438,8 @@ public struct BridgeBackend: CodingAgentBackend {
         let body = try BridgeCoding.encoder.encode(
             BRSend(
                 text: prompt.text, model: prompt.model.map(wireModel), effort: prompt.reasoningEffort,
-                mode: prompt.agent, attachments: attachments.isEmpty ? nil : attachments))
+                mode: prompt.agent, attachments: attachments.isEmpty ? nil : attachments,
+                replyStyle: prompt.replyStyle ?? ReplyStyleSource.style(for: sessionID)))
         _ = try await http.send(
             builder.request(.post, "/sessions/\(sessionID)/message", body: body))
     }
@@ -1227,6 +1228,8 @@ struct BRSend: Encodable {
     /// The way of working a hosted agent's conversation goes on in (opencode's `plan`, `build`).
     let mode: String?
     let attachments: [BRSendAttachment]?
+    /// How long the person wants replies (tailscode-server 1.63.0); an older server ignores it.
+    let replyStyle: String?
 }
 
 struct BRSendAttachment: Encodable {
