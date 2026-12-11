@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.91.0
+
+### Added
+- `PullRequest` and `AgentSession.pullRequests`, `openPullRequest`: the pull requests a conversation opened, as a tailscode-server 1.61.0 listing carries them (url, repository, number, title, state, draft, checks, review). A word a client does not know reads as the quietest one it does (a state as closed, a check or review as unsaid), and one broken entry costs only itself.
+
 ## 0.90.0
 
 ### Added

@@ -756,6 +756,8 @@ struct BRSummary: Decodable {
     let lastWords: String?
     let expert: String?
     let imported: Bool?
+    /// Each on its own, so one this client cannot read is left out rather than the row.
+    let pullRequests: [BRLenient<PullRequest>]?
 
     func session(agentType: AgentType) -> AgentSession {
         let named = BridgeModelName.split(model)
@@ -772,7 +774,8 @@ struct BRSummary: Decodable {
             pinned: pinned, pinnedAt: pinnedAt, archived: archived, readAt: readAt,
             agentID: agent, agentName: agentName, isScheduled: scheduled,
             lastWords: (lastWords?.isEmpty ?? true) ? nil : lastWords, turnOpen: turnOpen,
-            expertID: (expert?.isEmpty ?? true) ? nil : expert, isImported: imported)
+            expertID: (expert?.isEmpty ?? true) ? nil : expert, isImported: imported,
+            pullRequests: pullRequests.map { $0.compactMap(\.value) }.flatMap { $0.isEmpty ? nil : $0 })
     }
 }
 

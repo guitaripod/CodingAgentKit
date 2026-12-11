@@ -114,6 +114,10 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
     /// running between turns also make true. Nil from a server that does not say (opencode,
     /// omp-bridge, a tailscode-server listing before it), where ``isActive`` is all there is.
     public var turnOpen: Bool?
+    /// The pull requests the conversation opened, oldest first, as its server last heard from
+    /// GitHub. Nil from a server that does not follow them (opencode, a tailscode-server before
+    /// 1.61) and for a chat that opened none.
+    public var pullRequests: [PullRequest]?
 
     /// The ``ConnectionProfile`` id of the machine this session came from, stamped by
     /// ``FederatedSessionList`` as it merges hosts — a backend cannot know its own host id, and a
@@ -162,7 +166,8 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         lastWords: String? = nil,
         turnOpen: Bool? = nil,
         expertID: String? = nil,
-        isImported: Bool? = nil
+        isImported: Bool? = nil,
+        pullRequests: [PullRequest]? = nil
     ) {
         self.id = id
         self.agentType = agentType
@@ -191,6 +196,7 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         self.turnOpen = turnOpen
         self.expertID = expertID
         self.isImported = isImported
+        self.pullRequests = pullRequests
     }
 
     /// Whether the server reports this person's marks at all. A listing that says `false` for a
