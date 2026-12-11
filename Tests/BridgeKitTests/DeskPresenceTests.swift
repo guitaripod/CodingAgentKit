@@ -121,3 +121,37 @@ import Testing
         #expect(try BridgeCoding.decoder.decode(DevicePushRules.self, from: data) == quiet)
     }
 }
+
+@Suite(.serialized) struct StandingNoticesTests {
+    private static func backend() -> BridgeBackend {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [WaitBridgeProtocol.self]
+        let http = HTTPClient(session: URLSession(configuration: configuration))
+        let config = ServerConfig(baseURL: URL(string: "http://badges.test:4098")!)
+        return BridgeBackend(config: config, http: http)
+    }
+
+    private static let report = StandingNotices(
+        token: "ab", chats: [.init(id: "s1", since: Date(timeIntervalSince1970: 1_900_000_000))])
+
+    @Test func aServerThatKnowsTheDeviceAnswersWhatToTakeDown() async throws {
+        WaitBridge.shared.publish(200, #"{"ok":true,"known":true,"withdraw":["s1"]}"#, at: "/push/device/badge")
+        #expect(try await Self.backend().reportStandingNotices(Self.report) == .init(withdraw: ["s1"]))
+        WaitBridge.shared.publish(200, #"{"ok":true,"known":true}"#, at: "/push/device/badge")
+        #expect(try await Self.backend().reportStandingNotices(Self.report) == .init(withdraw: []))
+    }
+
+    @Test func aServerThatCannotIsNotAFailure() async throws {
+        WaitBridge.shared.publish(404, nil, at: "/push/device/badge")
+        #expect(try await Self.backend().reportStandingNotices(Self.report) == nil)
+        WaitBridge.shared.publish(200, #"{"ok":true,"known":false}"#, at: "/push/device/badge")
+        #expect(try await Self.backend().reportStandingNotices(Self.report) == nil)
+    }
+
+    @Test func theReportCarriesEachChatWithItsTime() throws {
+        let data = try BridgeCoding.encoder.encode(Self.report)
+        let text = try #require(String(data: data, encoding: .utf8))
+        #expect(text.contains(#""since":"2030-03-17T17:46:40Z""#))
+        #expect(try BridgeCoding.decoder.decode(StandingNotices.self, from: data) == Self.report)
+    }
+}

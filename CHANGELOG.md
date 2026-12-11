@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.92.0
+
+### Added
+- `StandingNotices` and `CodingAgentBackend.reportStandingNotices(_:)`: a device tells a tailscode-server 1.62.0 which chats its app icon counts, each with when its newest news came, so the server's pushes set the icon's number without waking the app; the answer names the chats the server already knows were read since, for the device to take down. Nil from a server without the route or one that does not push to the device.
+
 ## 0.91.0
 
 ### Added

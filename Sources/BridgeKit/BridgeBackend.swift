@@ -1800,6 +1800,26 @@ extension BridgeBackend {
         return DevicePushRegistration.Receipt(
             delivers: response?.delivers, startsCards: response?.startsCards)
     }
+
+    /// `POST /push/device/badge` of tailscode-server 1.62.0. A server from before it answers 404,
+    /// and one that does not know the token answers `known: false`: both read as nil.
+    public func reportStandingNotices(_ report: StandingNotices) async throws -> StandingNotices.Answer? {
+        let body = try BridgeCoding.encoder.encode(report)
+        let data: Data
+        do {
+            data = try await http.send(builder.request(.post, "/push/device/badge", body: body))
+        } catch AgentError.http(let status, _) where status == 404 || status == 405 {
+            return nil
+        }
+        let answer = try? BridgeCoding.decoder.decode(BRStanding.self, from: data)
+        guard answer?.known == true else { return nil }
+        return StandingNotices.Answer(withdraw: answer?.withdraw ?? [])
+    }
+}
+
+struct BRStanding: Decodable {
+    let known: Bool?
+    let withdraw: [String]?
 }
 
 /// `POST /presence`, `GET /presence` and `GET /presence/wait`: the desks a bridge keeps, the same

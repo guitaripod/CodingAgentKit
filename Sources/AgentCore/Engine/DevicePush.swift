@@ -47,6 +47,43 @@ public struct DevicePushRegistration: Sendable, Codable {
     }
 }
 
+/// The chats a device's icon counts right now, each with when its newest news about it arrived.
+///
+/// Told to every server that pushes to the device, so a server that learns a chat was read can put
+/// the icon's number right inside the push that says so: iOS applies a push's badge itself, with no
+/// app to wake, while the app's own wake for a background push is rationed and often never comes.
+/// The times let the server tell news that came after a read from a read the device has not heard.
+public struct StandingNotices: Sendable, Codable, Equatable {
+    public struct Chat: Sendable, Codable, Equatable {
+        public var id: String
+        public var since: Date
+
+        public init(id: String, since: Date) {
+            self.id = id
+            self.since = since
+        }
+    }
+
+    /// What the server answers: the chats the device still counts that it already knows were read
+    /// since their news, for the device to take down.
+    public struct Answer: Sendable, Codable, Equatable {
+        public var withdraw: [String]
+
+        public init(withdraw: [String] = []) {
+            self.withdraw = withdraw
+        }
+    }
+
+    /// The device's APNs token, as registered with the server.
+    public var token: String
+    public var chats: [Chat]
+
+    public init(token: String, chats: [Chat]) {
+        self.token = token
+        self.chats = chats
+    }
+}
+
 /// A device's notification choices as a bridge reads them. Words are the device's own; this is
 /// only the decision: when finished work is news (`settled`, `everyTurn`, `failures`, `never`),
 /// the shortest work worth a notice in seconds, whether approvals and questions are, and the
@@ -90,5 +127,9 @@ extension CodingAgentBackend {
     ) async throws -> DevicePushRegistration.Receipt {
         try await registerDeviceToken(registration)
         return DevicePushRegistration.Receipt()
+    }
+
+    public func reportStandingNotices(_ report: StandingNotices) async throws -> StandingNotices.Answer? {
+        nil
     }
 }

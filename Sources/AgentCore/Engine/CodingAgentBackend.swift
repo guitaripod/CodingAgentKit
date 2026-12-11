@@ -1162,6 +1162,10 @@ public protocol CodingAgentBackend: Sendable {
     func registerDeviceTokenReceipt(
         _ registration: DevicePushRegistration
     ) async throws -> DevicePushRegistration.Receipt
+    /// Tells the server which chats this device's icon counts, so its pushes can set the number
+    /// without waking the app. Nil from a server that cannot: one without the route, or one that
+    /// does not know this device's token.
+    func reportStandingNotices(_ report: StandingNotices) async throws -> StandingNotices.Answer?
     /// Tells this server whether the person is at this desktop. `false` from a server that keeps no
     /// desks, so a desk stops telling it for a while instead of failing every report.
     func reportDesk(_ report: DeskReport) async throws -> Bool
