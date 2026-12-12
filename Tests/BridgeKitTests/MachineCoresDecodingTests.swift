@@ -78,4 +78,22 @@ import Testing
         #expect(away.offersChoices && !away.countsLock && !away.countsHolds && away.canIgnoreHolds == true)
         #expect(away.offeredTimes.contains(180))
     }
+
+    /// A 1.64.0 server while a game runs: agents on the efficient cores, the away and lent cores
+    /// set aside until the game ends, and an older server's answer reads as no game mode.
+    @Test func aGameInPlayOutranksAwayAndLending() throws {
+        let cores = try decode(
+            #"""
+            {"canYield":true,"yielding":true,"agents":[4],"lend":1,"fastCores":2,
+             "cpus":[{"id":0,"kind":"fast","core":0},{"id":2,"kind":"fast","core":2},
+                     {"id":4,"kind":"efficient","core":4}],
+             "away":{"available":true,"enabled":true,"after":180,"isAway":true},
+             "game":{"enabled":true,"playing":true,"title":"ELDEN RING","since":"2026-12-12T08:00:00Z"}}
+            """#)
+        #expect(cores.isPlayingNow && !cores.isAwayNow && cores.lentCPUs.isEmpty)
+        #expect(cores.game?.title == "ELDEN RING" && cores.game?.since != nil)
+
+        let older = try decode(#"{"canYield":true,"yielding":false,"agents":[0,4],"cpus":[]}"#)
+        #expect(older.game == nil && !older.isPlayingNow)
+    }
 }

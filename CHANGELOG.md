@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.94.0
+
+### Added
+- `MachineCores.game` and `CoreYieldingBackend.setCoreGame(_:)`: game mode of a tailscode-server 1.64.0, which keeps agents on the efficient cores while a game Steam started runs, whatever the other switches say, and names the game while it runs. `isPlayingNow` says so, and `isAwayNow` and `lentCPUs` stand aside while it does. Absent on an older server.
+
 ## 0.93.0
 
 ### Added

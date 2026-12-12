@@ -259,6 +259,7 @@ extension MockBackend: CoreYieldingBackend {
     /// Where a real server would put agents: the efficient cores and the last `lend` fast physical
     /// cores while the person is here, every core otherwise.
     private static func agents(of cores: MachineCores) -> [Int] {
+        if cores.isPlayingNow { return cores.efficient.map(\.id).sorted() }
         guard cores.yielding, cores.away?.isAway != true else { return cores.cpus.map(\.id) }
         let lentCores = Set(Set(cores.fast.map(\.core)).sorted(by: >).prefix(cores.lend ?? 0))
         return (cores.efficient + cores.fast.filter { lentCores.contains($0.core) }).map(\.id).sorted()
@@ -276,6 +277,23 @@ extension MockBackend: CoreYieldingBackend {
             if let holds { away.holds = holds }
             if !away.enabled { away.isAway = false }
             cores.away = away
+            cores.agents = Self.agents(of: cores)
+            state.machineCores = cores
+            return cores
+        }
+    }
+
+    public func setCoreGame(_ enabled: Bool) async throws -> MachineCores? {
+        withMachine { state in
+            guard var cores = state.machineCores, cores.canYield else { return state.machineCores }
+            var game = cores.game ?? MachineCores.Game(enabled: true, playing: false)
+            game.enabled = enabled
+            if !enabled {
+                game.playing = false
+                game.title = nil
+                game.since = nil
+            }
+            cores.game = game
             cores.agents = Self.agents(of: cores)
             state.machineCores = cores
             return cores

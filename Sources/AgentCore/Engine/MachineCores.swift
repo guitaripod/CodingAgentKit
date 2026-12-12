@@ -93,6 +93,24 @@ public struct MachineCores: Sendable, Hashable, Codable {
         }
     }
 
+    /// Game mode: while a game Steam started runs, agents keep to the efficient cores whatever the
+    /// other switches say. Absent on a server before 1.64.0.
+    public struct Game: Sendable, Hashable, Codable {
+        public var enabled: Bool
+        /// A game runs right now, so agents are on the efficient cores until it ends.
+        public var playing: Bool
+        /// The game's name, from Steam's records or its program's; nil when neither says.
+        public var title: String?
+        public var since: Date?
+
+        public init(enabled: Bool, playing: Bool, title: String? = nil, since: Date? = nil) {
+            self.enabled = enabled
+            self.playing = playing
+            self.title = title
+            self.since = since
+        }
+    }
+
     public var platform: String?
     public var cpus: [CPU]
     public var canYield: Bool
@@ -107,10 +125,11 @@ public struct MachineCores: Sendable, Hashable, Codable {
     public var lend: Int?
     /// Fast physical cores the server could lend; `lend` is at most one fewer.
     public var fastCores: Int?
+    public var game: Game?
 
     public init(
         platform: String?, cpus: [CPU], canYield: Bool, yielding: Bool, agents: [Int], probe: Probe? = nil,
-        away: Away? = nil, lend: Int? = nil, fastCores: Int? = nil
+        away: Away? = nil, lend: Int? = nil, fastCores: Int? = nil, game: Game? = nil
     ) {
         self.platform = platform
         self.cpus = cpus
@@ -121,7 +140,11 @@ public struct MachineCores: Sendable, Hashable, Codable {
         self.away = away
         self.lend = lend
         self.fastCores = fastCores
+        self.game = game
     }
+
+    /// A game runs and game mode keeps agents off the fast cores until it ends.
+    public var isPlayingNow: Bool { game?.enabled == true && game?.playing == true }
 
     /// The server can lend fast cores, and has more than one to lend from.
     public var canLend: Bool { lend != nil && (fastCores ?? 0) > 1 }
@@ -129,13 +152,13 @@ public struct MachineCores: Sendable, Hashable, Codable {
     public var mostLent: Int { max((fastCores ?? 0) - 1, 0) }
     /// Fast processors agents use right now while the person is here.
     public var lentCPUs: [CPU] {
-        guard yielding, !isAwayNow else { return [] }
+        guard yielding, !isAwayNow, !isPlayingNow else { return [] }
         let agents = Set(self.agents)
         return fast.filter { agents.contains($0.id) }
     }
 
     /// The person stepped away and agents have every core for now.
-    public var isAwayNow: Bool { self.yielding && away?.isAway == true }
+    public var isAwayNow: Bool { self.yielding && away?.isAway == true && !isPlayingNow }
 
     public var fast: [CPU] { cpus.filter { !$0.isEfficient } }
     public var efficient: [CPU] { cpus.filter(\.isEfficient) }
@@ -175,6 +198,7 @@ public struct MachineCores: Sendable, Hashable, Codable {
         away = try? container.decodeIfPresent(Away.self, forKey: .away)
         lend = try? container.decodeIfPresent(Int.self, forKey: .lend)
         fastCores = try? container.decodeIfPresent(Int.self, forKey: .fastCores)
+        game = try? container.decodeIfPresent(Game.self, forKey: .game)
     }
 }
 
@@ -192,6 +216,8 @@ public protocol CoreYieldingBackend: CodingAgentBackend {
     /// away, after how many seconds of nobody there (snapped to the server's times), whether a
     /// locked screen counts, and whether a film or game keeping the screen awake counts as there.
     func setCoreAway(enabled: Bool?, after: Int?, onLock: Bool?, holds: Bool?) async throws -> MachineCores?
+    /// Game mode: whether agents keep to the efficient cores while a game Steam started runs.
+    func setCoreGame(_ enabled: Bool) async throws -> MachineCores?
 }
 
 extension CoreYieldingBackend {
