@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.95.0
+
+### Added
+- A bridge message's `effort` becomes `ChatMessage.reasoningEffort`: tailscode-server 1.65.0 reads the level each turn ran at off the agent's transcript, so a client can price every effort level. Absent, or empty, on an older server.
+
 ## 0.94.0
 
 ### Added

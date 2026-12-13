@@ -1004,6 +1004,8 @@ struct BRMessage: Decodable {
     let usage: BRTokens?
     let context: BRTokens?
     let costUSD: Double?
+    /// The effort level the turn ran at, from a bridge that reads it off the agent's transcript.
+    let effort: String?
     /// Why the turn this answer belongs to failed, from a bridge that keeps it on the message, so
     /// a client that opens the chat afterwards still sees the failed turn rather than a prompt
     /// that was never answered.
@@ -1037,6 +1039,7 @@ struct BRMessage: Decodable {
             parts: uniqueParts, createdAt: createdAt,
             error: (error?.isEmpty ?? true) ? nil : error, costUSD: costUSD,
             providerID: named.providerID, modelID: named.modelID,
+            reasoningEffort: (effort?.isEmpty ?? true) ? nil : effort,
             totalTokens: tiers.map(\.total), usage: tiers, context: context?.usage,
             duration: seconds)
     }

@@ -34,6 +34,29 @@ import Testing
         #expect(try decode(BRPushReceipt.self, #"{"ok":true,"delivers":true}"#).startsCards == nil)
     }
 
+    /// A bridge that reads the turn's effort level off the agent's transcript sends it on the
+    /// answer; an older bridge, and an empty word, leave the level unknown.
+    @Test func anAnswerCarriesTheLevelItRanAt() throws {
+        let stamped = try decode(
+            BRMessage.self,
+            #"""
+            {"id":"a1","role":"assistant","createdAt":"\#(Self.fixedTimestamp)","parts":[],
+             "model":"claude-opus-5","costUSD":0.42,"effort":"xhigh"}
+            """#
+        ).chat(agentType: .claudeCode)
+        #expect(stamped.reasoningEffort == "xhigh")
+        #expect(stamped.costUSD == 0.42)
+        for body in [#""effort":"","#, ""] {
+            let older = try decode(
+                BRMessage.self,
+                #"""
+                {"id":"a2","role":"assistant","createdAt":"\#(Self.fixedTimestamp)",\#(body)"parts":[]}
+                """#
+            ).chat(agentType: .claudeCode)
+            #expect(older.reasoningEffort == nil)
+        }
+    }
+
     /// The harness's line about work coming back used to reach every client as a prompt. A bridge
     /// that says whose line it is sends a notice beside the sentence, and the message becomes the
     /// note the transcript already draws; an older bridge, and a word this Kit does not know,
