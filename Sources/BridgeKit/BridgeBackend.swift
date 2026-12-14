@@ -1302,6 +1302,30 @@ extension BridgeBackend: SessionListStreaming, SubagentStreaming {
     }
 }
 
+extension BridgeBackend: MachineStreaming {
+    /// Topics the bridge says changed, on the same socket as the list. A bridge that cannot
+    /// push yet is waited on, so an upgrade mid-flight reaches an app that is already open.
+    public func machineEvents() async -> AsyncStream<String>? {
+        let shared = stream
+        return AsyncStream { continuation in
+            let task = Task {
+                while !Task.isCancelled {
+                    guard await shared.supportsStream() else {
+                        try? await Task.sleep(for: .seconds(65))
+                        continue
+                    }
+                    for await topic in await shared.machineTopics() {
+                        continuation.yield(topic)
+                    }
+                    try? await Task.sleep(for: .seconds(1))
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
 public struct BridgeEventDecoder {
     public let agentType: AgentType
     /// The asks for leave last heard of, so the next whole list reads as the ones that came and

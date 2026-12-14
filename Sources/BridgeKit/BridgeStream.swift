@@ -89,6 +89,7 @@ actor BridgeStream {
     private var sessionDecoders: [String: BridgeEventDecoder] = [:]
     private var listSubs: [UUID: AsyncStream<ListChange>.Continuation] = [:]
     private var agentSubs: [String: [UUID: AsyncStream<[SubagentSummary]>.Continuation]] = [:]
+    private var machineSubs: [UUID: AsyncStream<String>.Continuation] = [:]
 
     init(builder: RequestBuilder, http: HTTPClient) {
         self.builder = builder
@@ -137,6 +138,16 @@ actor BridgeStream {
             Task { await self.addAgentSub(sessionID, id: id, continuation: continuation) }
             continuation.onTermination = { _ in
                 Task { await self.removeAgentSub(sessionID, id: id) }
+            }
+        }
+    }
+
+    func machineTopics() -> AsyncStream<String> {
+        AsyncStream { continuation in
+            let id = UUID()
+            Task { await self.addMachineSub(id: id, continuation: continuation) }
+            continuation.onTermination = { _ in
+                Task { await self.removeMachineSub(id: id) }
             }
         }
     }
@@ -206,8 +217,18 @@ actor BridgeStream {
         stopIfUnobserved()
     }
 
+    private func addMachineSub(id: UUID, continuation: AsyncStream<String>.Continuation) {
+        machineSubs[id] = continuation
+        ensureRunning()
+    }
+
+    private func removeMachineSub(id: UUID) {
+        machineSubs[id] = nil
+        stopIfUnobserved()
+    }
+
     private func stopIfUnobserved() {
-        guard sessionSubs.isEmpty, listSubs.isEmpty, agentSubs.isEmpty else { return }
+        guard sessionSubs.isEmpty, listSubs.isEmpty, agentSubs.isEmpty, machineSubs.isEmpty else { return }
         connectionGeneration += 1
         connectionTask?.cancel()
         connectionTask = nil
@@ -395,6 +416,9 @@ actor BridgeStream {
             else { return }
             let summaries = agents.map(\.summary)
             for continuation in subs.values { continuation.yield(summaries) }
+        case "machine":
+            guard let topic = object["topic"] as? String, !topic.isEmpty else { return }
+            for continuation in machineSubs.values { continuation.yield(topic) }
         default:
             break
         }
@@ -427,6 +451,7 @@ actor BridgeStream {
         for subs in sessionSubs.values {
             for continuation in subs.values { continuation.yield(.resync) }
         }
+        for continuation in machineSubs.values { continuation.yield("agents") }
     }
 
     private func failSessionSubs(_ error: Error) {
