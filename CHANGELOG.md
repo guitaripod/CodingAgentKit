@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.97.1
+
+### Fixed
+- `SSEvent.mentions` searches bytes in portable Swift so AgentCore builds on Linux without `memmem`.
+
 ## 0.97.0
 
 ### Added

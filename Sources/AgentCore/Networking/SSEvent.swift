@@ -28,7 +28,19 @@ extension SSEvent {
                 guard !word.isEmpty else { return true }
                 guard word.count <= text.count, let base = text.baseAddress, let key = word.baseAddress
                 else { return false }
-                return memmem(base, text.count, key, word.count) != nil
+                let last = text.count - word.count
+                var start = 0
+                while start <= last {
+                    if (base + start).pointee == key.pointee {
+                        var offset = 1
+                        while offset < word.count, (base + start + offset).pointee == (key + offset).pointee {
+                            offset += 1
+                        }
+                        if offset == word.count { return true }
+                    }
+                    start += 1
+                }
+                return false
             }
         }
     }
