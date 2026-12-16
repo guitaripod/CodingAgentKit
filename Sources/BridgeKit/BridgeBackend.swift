@@ -1575,6 +1575,23 @@ extension BridgeBackend: WorkObservingBackend {
     }
 }
 
+extension BridgeBackend: ComposerPredictionBackend {
+    public func composerPrediction(sessionID: String) async throws -> String? {
+        struct Answer: Decodable {
+            let suggestion: String?
+        }
+        do {
+            let data = try await http.send(
+                builder.request(.post, "/sessions/\(sessionID)/prediction"))
+            let answer = try BridgeCoding.decoder.decode(Answer.self, from: data)
+            return answer.suggestion.flatMap { $0.isEmpty ? nil : $0 }
+        } catch let error as AgentError {
+            if case .http(let status, _) = error, status == 404 || status == 400 { return nil }
+            throw error
+        }
+    }
+}
+
 struct BRStatus: Decodable {
     let agent: String?
     let model: String?

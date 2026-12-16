@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.97.0
+
+### Added
+- `ComposerPredictionRules`, `ComposerPredictionBackend` and `BridgeBackend.composerPrediction(sessionID:)`: a bridge's ghosted guess at the next prompt after a settled turn, asked of the warm prediction model on its machine and silent when none is offered. `MockBackend` carries a scripted guess for the demo world.
+
 ## 0.95.0
 
 ### Added
