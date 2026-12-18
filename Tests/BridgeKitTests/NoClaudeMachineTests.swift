@@ -39,6 +39,25 @@ private let agentModels = """
         #expect(try await backend.defaultModel() == models.first?.selection)
     }
 
+    @Test func aCatalogRowCarriesItsProvidersRefusal() async throws {
+        let host = "refused.test"
+        let bridge = QueueBridge.named(host)
+        bridge.publish(
+            200, #"{"agent":"claude","model":"omp/x","version":"1.73.0","agents":1,"claudeInstalled":false}"#,
+            at: "/status")
+        bridge.publish(
+            200,
+            #"[{"id":"opencode-go/glm-5.3","name":"GLM-5.3","provider":"opencode","providerName":"opencode","agent":true,"refusal":{"kind":"balance","provider":"opencode-go","providerName":"OpenCode Go","resetsAt":"2027-01-01T08:42:02Z","at":"2026-12-18T05:42:02Z","words":"OpenCode Go has no balance."}},{"id":"xai/grok-5","name":"Grok 5","provider":"opencode","providerName":"opencode","agent":true,"refusal":{"kind":"newKind","at":"2026-12-18T05:42:02Z","words":"Something new."}},{"id":"opencode/flint-free","name":"Flint","provider":"opencode","providerName":"opencode","agent":true}]"#,
+            at: "/agents/models")
+        let models = try await backend(host: host).availableModels()
+        #expect(models[0].refusal?.kind == .balance)
+        #expect(models[0].refusal?.providerName == "OpenCode Go")
+        #expect(models[0].refusal?.resetsAt != nil)
+        #expect(models[1].refusal?.kind == .other)
+        #expect(models[1].refusal?.words == "Something new.")
+        #expect(models[2].refusal == nil)
+    }
+
     @Test func aBridgeThatSaysNothingIsTakenToHaveClaudeCode() async throws {
         let host = "has-claude.test"
         let bridge = QueueBridge.named(host)

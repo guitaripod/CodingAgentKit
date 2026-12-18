@@ -86,6 +86,7 @@ struct BRAgentModel: Decodable {
     let providerName: String
     let variants: [String]?
     let contextWindow: Int?
+    let refusal: ModelRefusal?
 }
 
 private struct BRAgentKey: Encodable {
@@ -267,7 +268,8 @@ extension BridgeBackend: MachineAgentHosting {
         return rows.map { row in
             ModelInfo(
                 id: row.id, name: row.name, providerID: row.provider,
-                variants: row.variants, contextWindow: row.contextWindow, agentName: row.providerName)
+                variants: row.variants, contextWindow: row.contextWindow, agentName: row.providerName,
+                refusal: row.refusal)
         }
     }
 

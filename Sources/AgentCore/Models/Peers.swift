@@ -187,6 +187,8 @@ public struct PeerRun: Sendable, Hashable, Codable {
     /// The model that answered, when the provider says.
     public var ran: String?
     public var failure: String?
+    /// Why the provider would not answer, when that is why the run failed.
+    public var refusal: ModelRefusal?
     public var startedAt: Date
     public var settledAt: Date?
     /// When the run's machine stopped answering, while it has not answered since.
@@ -198,8 +200,9 @@ public struct PeerRun: Sendable, Hashable, Codable {
         state: PeerRunState, step: String? = nil, asks: [PeerAsk]? = nil, headline: String? = nil,
         files: PeerPatch? = nil, applied: PeerApplied? = nil, checks: [PeerCheck]? = nil,
         checking: String? = nil, spendUSD: Double? = nil, ran: String? = nil, failure: String? = nil,
-        startedAt: Date, settledAt: Date? = nil, awaySince: Date? = nil
+        refusal: ModelRefusal? = nil, startedAt: Date, settledAt: Date? = nil, awaySince: Date? = nil
     ) {
+        self.refusal = refusal
         self.run = run
         self.handle = handle
         self.name = name
