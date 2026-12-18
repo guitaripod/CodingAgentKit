@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.100.0
+
+### Added
+- `ModelRefusal.Kind.free`: a provider's free models are used up for now (opencode Zen's "Free usage limit reached"), as tailscode-server 1.74.0 says it. Only free rows wear it; the provider's paid models may still answer.
+
 ## 0.99.0
 
 ### Added

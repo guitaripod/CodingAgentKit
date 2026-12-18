@@ -47,7 +47,7 @@ private let agentModels = """
             at: "/status")
         bridge.publish(
             200,
-            #"[{"id":"opencode-go/glm-5.3","name":"GLM-5.3","provider":"opencode","providerName":"opencode","agent":true,"refusal":{"kind":"balance","provider":"opencode-go","providerName":"OpenCode Go","resetsAt":"2027-01-01T08:42:02Z","at":"2026-12-18T05:42:02Z","words":"OpenCode Go has no balance."}},{"id":"xai/grok-5","name":"Grok 5","provider":"opencode","providerName":"opencode","agent":true,"refusal":{"kind":"newKind","at":"2026-12-18T05:42:02Z","words":"Something new."}},{"id":"opencode/flint-free","name":"Flint","provider":"opencode","providerName":"opencode","agent":true}]"#,
+            #"[{"id":"opencode-go/glm-5.3","name":"GLM-5.3","provider":"opencode","providerName":"opencode","agent":true,"refusal":{"kind":"balance","provider":"opencode-go","providerName":"OpenCode Go","resetsAt":"2027-01-01T08:42:02Z","at":"2026-12-18T05:42:02Z","words":"OpenCode Go has no balance."}},{"id":"xai/grok-5","name":"Grok 5","provider":"opencode","providerName":"opencode","agent":true,"refusal":{"kind":"newKind","at":"2026-12-18T05:42:02Z","words":"Something new."}},{"id":"opencode/flint-free","name":"Flint","provider":"opencode","providerName":"opencode","agent":true},{"id":"opencode/nova-free","name":"Nova","provider":"opencode","providerName":"opencode","agent":true,"refusal":{"kind":"free","provider":"opencode","providerName":"OpenCode Zen","at":"2026-12-18T05:42:02Z","words":"OpenCode Zen's free models have reached their usage limit."}}]"#,
             at: "/agents/models")
         let models = try await backend(host: host).availableModels()
         #expect(models[0].refusal?.kind == .balance)
@@ -56,6 +56,8 @@ private let agentModels = """
         #expect(models[1].refusal?.kind == .other)
         #expect(models[1].refusal?.words == "Something new.")
         #expect(models[2].refusal == nil)
+        #expect(models[3].refusal?.kind == .free)
+        #expect(models[3].refusal?.blocks == true)
     }
 
     @Test func aBridgeThatSaysNothingIsTakenToHaveClaudeCode() async throws {

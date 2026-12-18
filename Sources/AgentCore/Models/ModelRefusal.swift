@@ -2,7 +2,7 @@ import Foundation
 
 /// Why a model's provider would not answer lately, as tailscode-server 1.73.0 says it on a catalog
 /// row and on a failed peer run: an empty balance, a rate limit, a missing key or sign-in, or a
-/// model the agent does not run. Added to, never renamed.
+/// model the agent does not run; 1.74.0 adds a spent free allowance. Added to, never renamed.
 public struct ModelRefusal: Sendable, Hashable, Codable {
     public enum Kind: String, Sendable, Hashable, Codable {
         /// The account's balance or plan limit is used up.
@@ -15,6 +15,8 @@ public struct ModelRefusal: Sendable, Hashable, Codable {
         case signIn
         /// The agent does not run that model.
         case model
+        /// The provider's free models are used up for now; its paid models may still answer.
+        case free
         /// A kind a newer server knows and this reader does not.
         case other
 
