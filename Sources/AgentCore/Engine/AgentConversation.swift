@@ -286,14 +286,15 @@ public actor AgentConversation {
         model: ModelSelection? = nil,
         reasoningEffort: String? = nil,
         agent: String? = nil,
-        attachments: [PromptAttachment] = []
+        attachments: [PromptAttachment] = [],
+        peers: [PeerRosterEntry]? = nil
     ) async throws {
         lastFailure = nil
         forgetFinishedCompaction()
         try await backend.send(
             SendPrompt(
                 text: text, model: model, reasoningEffort: reasoningEffort, agent: agent,
-                attachments: attachments),
+                attachments: attachments, peers: peers),
             to: sessionID)
         // prompt_async returns before the turn streams. Mark busy so a dead event stream still
         // trips the stale-turn refresh (which re-reads the transcript) instead of sitting idle
