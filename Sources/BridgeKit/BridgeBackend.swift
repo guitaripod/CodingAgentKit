@@ -22,6 +22,7 @@ public struct BridgeBackend: CodingAgentBackend {
         value.supportsExperts = machineFacts.keepsExperts
         value.supportsTerminals = machineFacts.holdsTerminals
         value.transcriptCarriesSidecar = detailSupport.isSupported
+        value.supportsPeers = peerSupport.isSupported
         return value
     }
 
@@ -91,6 +92,7 @@ public struct BridgeBackend: CodingAgentBackend {
     let queueSupport: BridgeQueueSupport
     /// Whether this bridge's session read carries the goal and the cut-off turn (`detail`).
     let detailSupport: BridgeQueueSupport
+    let peerSupport: BridgeQueueSupport
     let machineFacts: BridgeMachineFacts
     private let stream: BridgeStream
     private let transcripts: BridgeTranscripts
@@ -112,6 +114,7 @@ public struct BridgeBackend: CodingAgentBackend {
         self.queueSupport = BridgeQueueRegistry.support(config: config, agentType: agentType)
         self.detailSupport = BridgeQueueRegistry.support(
             config: config, agentType: agentType, fact: "detail")
+        self.peerSupport = BridgeQueueRegistry.support(config: config, agentType: agentType, fact: "peers")
         self.machineFacts = BridgeMachineRegistry.facts(config: config, agentType: agentType)
     }
 
@@ -127,6 +130,7 @@ public struct BridgeBackend: CodingAgentBackend {
         }
         queueSupport.record((status.queue ?? 0) >= 1)
         detailSupport.record((status.detail ?? 0) >= 1)
+        peerSupport.record((status.peers ?? 0) >= 1)
         machineFacts.record(
             schedules: (status.schedules ?? 0) >= 1, agents: (status.agents ?? 0) >= 1,
             experts: (status.experts ?? 0) >= 1, terminals: (status.terminals ?? 0) >= 1,
@@ -439,7 +443,8 @@ public struct BridgeBackend: CodingAgentBackend {
             BRSend(
                 text: prompt.text, model: prompt.model.map(wireModel), effort: prompt.reasoningEffort,
                 mode: prompt.agent, attachments: attachments.isEmpty ? nil : attachments,
-                replyStyle: prompt.replyStyle ?? ReplyStyleSource.style(for: sessionID)))
+                replyStyle: prompt.replyStyle ?? ReplyStyleSource.style(for: sessionID),
+                peers: (prompt.peers?.isEmpty ?? true) ? nil : prompt.peers))
         _ = try await http.send(
             builder.request(.post, "/sessions/\(sessionID)/message", body: body))
     }
@@ -759,6 +764,7 @@ struct BRSummary: Decodable {
     let imported: Bool?
     /// Each on its own, so one this client cannot read is left out rather than the row.
     let pullRequests: [BRLenient<PullRequest>]?
+    let askedBy: BRLenient<PeerAskedBy>?
 
     func session(agentType: AgentType) -> AgentSession {
         let named = BridgeModelName.split(model)
@@ -776,7 +782,8 @@ struct BRSummary: Decodable {
             agentID: agent, agentName: agentName, isScheduled: scheduled,
             lastWords: (lastWords?.isEmpty ?? true) ? nil : lastWords, turnOpen: turnOpen,
             expertID: (expert?.isEmpty ?? true) ? nil : expert, isImported: imported,
-            pullRequests: pullRequests.map { $0.compactMap(\.value) }.flatMap { $0.isEmpty ? nil : $0 })
+            pullRequests: pullRequests.map { $0.compactMap(\.value) }.flatMap { $0.isEmpty ? nil : $0 },
+            askedBy: askedBy?.value)
     }
 }
 
@@ -845,6 +852,7 @@ struct BRSession: Decodable {
     /// both absent from a bridge before 1.49 and for an agent that cannot.
     let revert: BRLenient<BRRevert>?
     let canRevert: Bool?
+    let askedBy: BRLenient<PeerAskedBy>?
 
     func session(agentType: AgentType) -> AgentSession {
         let named = BridgeModelName.split(model)
@@ -855,7 +863,8 @@ struct BRSession: Decodable {
             model: named.modelID, modelProviderID: named.providerID,
             reasoningEffort: (effort?.isEmpty ?? true) ? nil : effort,
             agentID: agent, agentName: agentName, isScheduled: scheduleID == nil ? nil : true,
-            expertID: (expertID?.isEmpty ?? true) ? nil : expertID, isImported: imported)
+            expertID: (expertID?.isEmpty ?? true) ? nil : expertID, isImported: imported,
+            askedBy: askedBy?.value)
     }
 }
 
@@ -1183,6 +1192,7 @@ struct BRSubagent: Decodable {
     let todosTotal: Int?
     let currentTodo: String?
     let runID: String?
+    let peer: PeerRun?
 
     var summary: SubagentSummary {
         SubagentSummary(
@@ -1190,7 +1200,7 @@ struct BRSubagent: Decodable {
             updatedAt: updatedAt, isActive: active, isCompleted: completed ?? false,
             startedAt: startedAt, toolCount: toolCount, currentTool: currentTool,
             todosDone: todosDone, todosTotal: todosTotal, currentTodo: currentTodo,
-            workflowRunID: runID)
+            workflowRunID: runID, peer: peer)
     }
 }
 
@@ -1233,6 +1243,8 @@ struct BRSend: Encodable {
     let attachments: [BRSendAttachment]?
     /// How long the person wants replies (tailscode-server 1.63.0); an older server ignores it.
     let replyStyle: String?
+    /// The models the person @-mentioned (tailscode-server 1.72); an older server ignores them.
+    let peers: [PeerRosterEntry]?
 }
 
 struct BRSendAttachment: Encodable {
@@ -1622,6 +1634,8 @@ struct BRStatus: Decodable {
     let detail: Int?
     /// Whether Claude Code is on the machine, absent on a bridge that takes it to be.
     let claudeInstalled: Bool?
+    /// The version of model peers, absent on a bridge before 1.72.
+    let peers: Int?
 }
 
 struct BRFileEntry: Decodable {

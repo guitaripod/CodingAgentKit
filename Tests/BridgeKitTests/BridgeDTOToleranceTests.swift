@@ -176,6 +176,66 @@ import Testing
         #expect(older.isCompleted)
     }
 
+    /// A peer run rides its card as the lead's bridge writes it, and a state from a newer bridge
+    /// reads as a run still in flight rather than losing the card.
+    @Test func aPeerRunRidesItsCard() throws {
+        let card = try decode(
+            BRSubagent.self,
+            #"{"id":"peer:pi-flash#1","title":"Fix median","agentType":"peer","active":false,"completed":true,"updatedAt":"\#(Self.fixedTimestamp)","toolUseID":"toolu_01","peer":{"run":"pi-flash#1","handle":"pi-flash","name":"Pi Flash","role":"work","model":"omp/llama-swap/optimus-crime","machine":"arch","server":"arch","local":true,"sessionID":"F1E3","state":"done","headline":"Fixed median.","files":{"files":[{"path":"stats.py","added":4,"removed":1},{"path":"test_stats.py","added":6,"removed":0}]},"applied":{"applied":["stats.py","test_stats.py"],"conflicts":[]},"checks":[{"handle":"flint","run":"flint#1","verdict":"pass","notes":"VERDICT: pass"}],"startedAt":"\#(Self.fixedTimestamp)","settledAt":"\#(Self.fixedTimestamp)"}}"#
+        ).summary
+        let peer = try #require(card.peer)
+        #expect(peer.run == "pi-flash#1")
+        #expect(peer.role == .work)
+        #expect(peer.state == .done && peer.state.isSettled)
+        #expect(peer.files?.added == 10 && peer.files?.removed == 1)
+        #expect(peer.checks?.first?.verdict == .pass)
+        #expect(peer.applied?.applied.count == 2)
+        let newer = try decode(
+            BRSubagent.self,
+            #"{"id":"peer:qwen#1","title":"Read","agentType":"peer","active":true,"updatedAt":"\#(Self.fixedTimestamp)","peer":{"run":"qwen#1","handle":"qwen","name":"Qwen","role":"ask","model":"omp/qwen","machine":"arch","server":"arch","state":"pondering","startedAt":"\#(Self.fixedTimestamp)"}}"#
+        ).summary
+        #expect(newer.peer?.state == .working)
+        let native = try decode(
+            BRSubagent.self,
+            #"{"id":"ab7b","title":"Explore","active":true,"updatedAt":"\#(Self.fixedTimestamp)"}"#
+        ).summary
+        #expect(native.peer == nil)
+    }
+
+    /// A send carries the models the person mentioned, and a send without any says nothing of
+    /// peers, so an older bridge reads exactly what it always did.
+    @Test func aSendCarriesItsPeersAndOnlyThen() throws {
+        let entry = PeerRosterEntry(
+            handle: "astra", name: "Astra", server: PeerServerRef(id: "arch", name: "arch", address: "http://arch:4098"),
+            model: "codex/gpt-6.3-astra", label: "GPT-6.3 Astra via Codex", level: "high", role: .work, grant: "g.1")
+        let with = try JSONSerialization.jsonObject(
+            with: BridgeCoding.encoder.encode(
+                BRSend(text: "hi", model: nil, effort: nil, mode: nil, attachments: nil, replyStyle: nil, peers: [entry])))
+            as? [String: Any]
+        let peers = try #require(with?["peers"] as? [[String: Any]])
+        #expect(peers.first?["handle"] as? String == "astra")
+        #expect((peers.first?["server"] as? [String: Any])?["address"] as? String == "http://arch:4098")
+        #expect(peers.first?["role"] as? String == "work")
+        let without = try JSONSerialization.jsonObject(
+            with: BridgeCoding.encoder.encode(
+                BRSend(text: "hi", model: nil, effort: nil, mode: nil, attachments: nil, replyStyle: nil, peers: nil)))
+            as? [String: Any]
+        #expect(without?["peers"] == nil)
+    }
+
+    /// A peer's conversation names the lead it works for in the listing and the read; one the
+    /// client cannot read is left out rather than the row.
+    @Test func aPeerChatNamesItsLead() throws {
+        let row = try decode(
+            BRSummary.self,
+            #"{"id":"F1E3","title":"Fix median","askedBy":{"machine":"macbook","sessionID":"17532","title":"Swarm gate","model":"sonnet","run":"pi-flash#1"}}"#)
+        #expect(row.session(agentType: .claudeCode).askedBy?.run == "pi-flash#1")
+        let odd = try decode(BRSummary.self, #"{"id":"F1E4","title":"Fix median","askedBy":{"machine":3}}"#)
+        #expect(odd.session(agentType: .claudeCode).askedBy == nil)
+        let status = try decode(BRStatus.self, #"{"version":"1.72.0","peers":1}"#)
+        #expect(status.peers == 1)
+    }
+
     /// A listing says how long the machine has been at its background work and whether the
     /// server found it stuck; an older bridge says neither, and that is no work at all rather
     /// than stuck work.

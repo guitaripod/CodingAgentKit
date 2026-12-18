@@ -108,6 +108,9 @@ public struct BackendCapabilities: Sendable, Hashable {
     /// with the level a setting of the whole session, answers false: a level picked for one
     /// waiting message there would be a level for every message after it.
     public var supportsQueueEffortEdit: Bool
+    /// The server takes @-mentioned models in a send and runs them as peers of the conversation's
+    /// model (``PeerHostingBackend``, ``SendPrompt/peers``).
+    public var supportsPeers: Bool
 
     public init(
         supportsFileBrowsing: Bool,
@@ -147,7 +150,8 @@ public struct BackendCapabilities: Sendable, Hashable {
         supportsServerQueue: Bool = false,
         supportsQueueEdit: Bool = false,
         supportsQueueEffortEdit: Bool = false,
-        supportsTerminals: Bool = false
+        supportsTerminals: Bool = false,
+        supportsPeers: Bool = false
     ) {
         self.supportsFileBrowsing = supportsFileBrowsing
         self.supportsDiffs = supportsDiffs
@@ -187,6 +191,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         self.supportsQueueEdit = supportsQueueEdit
         self.supportsQueueEffortEdit = supportsQueueEffortEdit
         self.supportsTerminals = supportsTerminals
+        self.supportsPeers = supportsPeers
     }
 }
 

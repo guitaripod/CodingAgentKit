@@ -22,13 +22,16 @@ public struct SubagentSummary: Sendable, Hashable, Codable, Identifiable {
     public var todosDone: Int?
     public var todosTotal: Int?
     public var currentTodo: String?
+    /// A model the conversation leads, when this agent is one of its peer runs rather than a
+    /// subagent of its own harness.
+    public var peer: PeerRun?
 
     public init(
         id: String, title: String, agentType: String? = nil, toolUseID: String? = nil,
         updatedAt: Date, isActive: Bool = false, isCompleted: Bool = false,
         startedAt: Date? = nil, toolCount: Int? = nil, currentTool: String? = nil,
         todosDone: Int? = nil, todosTotal: Int? = nil, currentTodo: String? = nil,
-        workflowRunID: String? = nil
+        workflowRunID: String? = nil, peer: PeerRun? = nil
     ) {
         self.id = id
         self.title = title
@@ -44,6 +47,7 @@ public struct SubagentSummary: Sendable, Hashable, Codable, Identifiable {
         self.todosTotal = todosTotal
         self.currentTodo = currentTodo
         self.workflowRunID = workflowRunID
+        self.peer = peer
     }
 
     /// The type every backend gives an agent a workflow run fanned out, whichever harness ran it.

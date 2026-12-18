@@ -141,6 +141,7 @@ extension BridgeBackend {
         let status = try? BridgeCoding.decoder.decode(BRStatus.self, from: data)
         queueSupport.record((status?.queue ?? 0) >= 1)
         detailSupport.record((status?.detail ?? 0) >= 1)
+        peerSupport.record((status?.peers ?? 0) >= 1)
     }
 
     private func requireQueue() async throws {

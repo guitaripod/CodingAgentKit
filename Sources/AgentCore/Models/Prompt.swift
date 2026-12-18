@@ -45,6 +45,9 @@ public struct SendPrompt: Sendable, Hashable, Codable {
     /// asks for no style, nil leaves the conversation's as it is. When nil, `ReplyStyleSource`
     /// is asked.
     public var replyStyle: String?
+    /// The models the person @-mentioned in this message, for the lead's bridge to keep as the
+    /// conversation's roster. Nil and empty both leave the roster as it was.
+    public var peers: [PeerRosterEntry]?
 
     public init(
         text: String,
@@ -52,7 +55,8 @@ public struct SendPrompt: Sendable, Hashable, Codable {
         reasoningEffort: String? = nil,
         agent: String? = nil,
         attachments: [PromptAttachment] = [],
-        replyStyle: String? = nil
+        replyStyle: String? = nil,
+        peers: [PeerRosterEntry]? = nil
     ) {
         self.text = text
         self.model = model
@@ -60,6 +64,7 @@ public struct SendPrompt: Sendable, Hashable, Codable {
         self.agent = agent
         self.attachments = attachments
         self.replyStyle = replyStyle
+        self.peers = peers
     }
 }
 

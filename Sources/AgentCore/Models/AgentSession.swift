@@ -118,6 +118,8 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
     /// GitHub. Nil from a server that does not follow them (opencode, a tailscode-server before
     /// 1.61) and for a chat that opened none.
     public var pullRequests: [PullRequest]?
+    /// The lead this conversation works for, when another model started it as a peer run.
+    public var askedBy: PeerAskedBy?
 
     /// The ``ConnectionProfile`` id of the machine this session came from, stamped by
     /// ``FederatedSessionList`` as it merges hosts — a backend cannot know its own host id, and a
@@ -167,7 +169,8 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         turnOpen: Bool? = nil,
         expertID: String? = nil,
         isImported: Bool? = nil,
-        pullRequests: [PullRequest]? = nil
+        pullRequests: [PullRequest]? = nil,
+        askedBy: PeerAskedBy? = nil
     ) {
         self.id = id
         self.agentType = agentType
@@ -197,6 +200,7 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         self.expertID = expertID
         self.isImported = isImported
         self.pullRequests = pullRequests
+        self.askedBy = askedBy
     }
 
     /// Whether the server reports this person's marks at all. A listing that says `false` for a
