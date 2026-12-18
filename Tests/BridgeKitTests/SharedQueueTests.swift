@@ -397,6 +397,37 @@ private let itemJSON =
     }
 }
 
+/// A peer run's id carries `#`, which a path must carry encoded exactly once to reach its run.
+@Suite(.serialized) struct PeerRouteTests {
+    @Test func aCardsStopNamesItsRunOnTheWire() async throws {
+        let bridge = QueueBridge.named("peerstop.test")
+        bridge.publish(200, "{}", method: "POST", at: "/sessions/s1/peers/astra#1/stop")
+
+        try await backend(host: "peerstop.test").stopPeerRun(sessionID: "s1", run: "astra#1")
+
+        #expect(bridge.hits("POST", "/sessions/s1/peers/astra#1/stop") == 1)
+    }
+
+    @Test func aCardsStepsAskForItsRunWithItsHashIntact() async throws {
+        let bridge = QueueBridge.named("peersteps.test")
+        bridge.publish(200, #"{"id":"peer:astra#1","messages":[]}"#, at: "/sessions/s1/agents/peer:astra#1")
+
+        let messages = try await backend(host: "peersteps.test").subagentMessages(sessionID: "s1", agentID: "peer:astra#1")
+
+        #expect(messages.isEmpty)
+        #expect(bridge.hits("GET", "/sessions/s1/agents/peer:astra#1") == 1)
+    }
+
+    @Test func leavingPeersGoingAsksTheAbortToKeepThem() async throws {
+        let bridge = QueueBridge.named("peerkeep.test")
+        bridge.publish(200, #"{"stopped":true,"discarded":0,"paused":false}"#, method: "POST", at: "/sessions/s1/abort")
+
+        try await backend(host: "peerkeep.test").abortKeepingPeers(sessionID: "s1")
+
+        #expect(bridge.hits("POST", "/sessions/s1/abort") == 1)
+    }
+}
+
 @Suite(.serialized) struct QueueTranscriptTests {
     @Test func aReadCarriesTheQueueAndItsPause() async throws {
         let host = "read.test"

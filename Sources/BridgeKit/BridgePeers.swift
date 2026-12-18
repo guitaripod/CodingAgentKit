@@ -23,9 +23,10 @@ extension BridgeBackend: PeerHostingBackend {
         }
     }
 
+    /// The run's `#` goes as it is: the request builder writes the path as one component and
+    /// percent-encodes it once, and encoding it here as well sent `%2523`, which named no run.
     public func stopPeerRun(sessionID: String, run: String) async throws {
-        let escaped = run.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["#", "/"])) ?? run
-        _ = try await http.send(builder.request(.post, "/sessions/\(sessionID)/peers/\(escaped)/stop"))
+        _ = try await http.send(builder.request(.post, "/sessions/\(sessionID)/peers/\(run)/stop"))
     }
 
     public func abortKeepingPeers(sessionID: String) async throws {
