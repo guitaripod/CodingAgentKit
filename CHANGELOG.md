@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.98.0
+
+### Added
+- Model peers (Tailscode docs/model-swarm.md): `PeerRosterEntry` and the roster a send carries (`SendPrompt.peers`, `AgentConversation.send(peers:)`); a peer run on its lead's card as `SubagentSummary.peer` decoding into `PeerRun`, with the machine going away carried on it; `AgentSession.askedBy` for the lead a peer chat works for; the `peers` feature in `/status`.
+- `PeerHostingBackend`: a grant from a peer's server (`peerGrant`), the ■ on a card that stops one run (`stopPeerRun`), and Stop that leaves the lead's peers going (`abortKeepingPeers`, `POST /sessions/:id/abort?peers=keep`).
+- `MockBackend` hosts peer runs for the demo world: grants, stopping one run, and Stop settling every live run.
+
+### Fixed
+- A peer run's id is sent percent-encoded once (`astra#1` as `astra%231`), so a card's stop and its steps reach the run instead of a 404.
+
 ## 0.97.2
 
 ### Fixed
