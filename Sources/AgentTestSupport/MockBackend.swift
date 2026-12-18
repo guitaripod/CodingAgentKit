@@ -555,8 +555,13 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
     }
 
     public func abort(sessionID: String) async throws {
-        pauseQueueAfterStop(sessionID)
         stopLivePeerRuns(sessionID)
+        try await endTurn(sessionID)
+    }
+
+    /// Ends the turn as Stop does, before deciding anything about the runs it started.
+    func endTurn(_ sessionID: String) async throws {
+        pauseQueueAfterStop(sessionID)
         guard interactive else { return }
         stream([MockScriptStep(.status(.idle), delay: .zero)], to: sessionID)
     }

@@ -262,4 +262,6 @@ public protocol PeerHostingBackend: Sendable {
     func peerGrant(leadSession: String, leadMachine: String?) async throws -> PeerGrant
     /// Stops one run a conversation on this server leads, and that run alone.
     func stopPeerRun(sessionID: String, run: String) async throws
+    /// Stops the lead's turn and leaves every run it started going (⌥Stop, a long press on the phone).
+    func abortKeepingPeers(sessionID: String) async throws
 }

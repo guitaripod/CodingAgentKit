@@ -27,4 +27,9 @@ extension BridgeBackend: PeerHostingBackend {
         let escaped = run.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["#", "/"])) ?? run
         _ = try await http.send(builder.request(.post, "/sessions/\(sessionID)/peers/\(escaped)/stop"))
     }
+
+    public func abortKeepingPeers(sessionID: String) async throws {
+        _ = try await http.send(
+            builder.request(.post, "/sessions/\(sessionID)/abort", query: [URLQueryItem(name: "peers", value: "keep")]))
+    }
 }

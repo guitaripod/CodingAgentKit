@@ -14,6 +14,10 @@ extension MockBackend: PeerHostingBackend {
         withMachine { $0.stoppedPeerRuns[sessionID, default: []].insert(run) }
     }
 
+    public func abortKeepingPeers(sessionID: String) async throws {
+        try await endTurn(sessionID)
+    }
+
     /// The runs a test or the demo stopped, as many times as it asked.
     public func stoppedPeerRuns(in sessionID: String) -> Set<String> {
         withMachine { $0.stoppedPeerRuns[sessionID] ?? [] }
