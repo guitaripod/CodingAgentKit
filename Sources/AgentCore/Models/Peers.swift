@@ -189,6 +189,8 @@ public struct PeerRun: Sendable, Hashable, Codable {
     public var failure: String?
     public var startedAt: Date
     public var settledAt: Date?
+    /// When the run's machine stopped answering, while it has not answered since.
+    public var awaySince: Date?
 
     public init(
         run: String, handle: String, name: String, role: PeerRole, model: String, level: String? = nil,
@@ -196,7 +198,7 @@ public struct PeerRun: Sendable, Hashable, Codable {
         state: PeerRunState, step: String? = nil, asks: [PeerAsk]? = nil, headline: String? = nil,
         files: PeerPatch? = nil, applied: PeerApplied? = nil, checks: [PeerCheck]? = nil,
         checking: String? = nil, spendUSD: Double? = nil, ran: String? = nil, failure: String? = nil,
-        startedAt: Date, settledAt: Date? = nil
+        startedAt: Date, settledAt: Date? = nil, awaySince: Date? = nil
     ) {
         self.run = run
         self.handle = handle
@@ -221,6 +223,7 @@ public struct PeerRun: Sendable, Hashable, Codable {
         self.failure = failure
         self.startedAt = startedAt
         self.settledAt = settledAt
+        self.awaySince = awaySince
     }
 }
 
