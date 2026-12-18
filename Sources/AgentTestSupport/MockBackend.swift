@@ -89,6 +89,8 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         var restores: [String] = []
         var standingReverts: [String: SessionRevert] = [:]
         var sessions: [AgentSession] = []
+        var stoppedPeerRuns: [String: Set<String>] = [:]
+        var peerGrants = 0
         var appendedEvents: [String: [MockScriptStep]] = [:]
         var cleared: Set<String> = []
         var continuations: [String: [UUID: AsyncThrowingStream<BackendEvent, Error>.Continuation]] = [:]
@@ -183,7 +185,8 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         chapters: [String: [ConversationChapter]] = [:],
         experts: MockExperts? = nil,
         terminals: MockTerminalWorld? = nil,
-        serverFiles: [String: Data] = [:]
+        serverFiles: [String: Data] = [:],
+        peers: Bool = false
     ) {
         self.serverFiles = serverFiles
         self.agentRegistry = agentRegistry
@@ -232,7 +235,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
                 supportsSchedules: schedules != nil, supportsMachineAgents: machineAgents != nil,
                 supportsExperts: experts != nil, supportsServerQueue: serverQueue,
                 supportsQueueEdit: serverQueue, supportsQueueEffortEdit: serverQueue,
-                supportsTerminals: terminals != nil)
+                supportsTerminals: terminals != nil, supportsPeers: peers)
         mutable.withLock {
             $0.desks = deskPresence
             $0.chapters = chapters
@@ -553,6 +556,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
 
     public func abort(sessionID: String) async throws {
         pauseQueueAfterStop(sessionID)
+        stopLivePeerRuns(sessionID)
         guard interactive else { return }
         stream([MockScriptStep(.status(.idle), delay: .zero)], to: sessionID)
     }
@@ -1074,6 +1078,11 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
     /// Scoped per session when a fixture says which conversation spawned what,
     /// so a demo session that spawned nothing reports nothing.
     public func subagents(for sessionID: String) async throws -> [SubagentSummary] {
+        let listed = subagentOwners(sessionID)
+        return withMachine { Self.stoppedPeers(listed, in: sessionID, state: &$0) }
+    }
+
+    func subagentOwners(_ sessionID: String) -> [SubagentSummary] {
         subagentOwners.isEmpty ? subagentSummaries : (subagentOwners[sessionID] ?? [])
     }
 
