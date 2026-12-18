@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.0
+
+### Added
+- `ModelRefusal`: why a model's provider would not answer lately (an empty balance or plan, a rate limit, a missing key or sign-in, or a model the agent does not run), with the provider's name, when it takes requests again and whether it blocks a send. A kind a newer server adds decodes as `.other`.
+- `ModelInfo.refusal` reads it from a catalog row (`/agents/models`), and `PeerRun.refusal` from a peer run that failed for it.
+
 ## 0.98.0
 
 ### Added
