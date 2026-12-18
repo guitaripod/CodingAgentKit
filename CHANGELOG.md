@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.97.2
+
+### Fixed
+- `ComposerPredictionRules.isEcho` uses the rule the prediction model was measured under in Tailscode's ColdRead eval (the same words, a 20-character run of the assistant's text, or a whole-string similarity of 0.82). The word-overlap rule it replaced silenced short answers to the assistant's own question, such as "Ship it now" after a reply that asked whether to ship.
+- `ComposerPredictionRules.clean` stays silent on a reply whose reasoning block never closed instead of offering its first line of thinking.
+
 ## 0.97.1
 
 ### Fixed

@@ -16,9 +16,7 @@ public enum ComposerPredictionRules {
 
     public static func clean(_ raw: String?, assistant: String? = nil) -> String? {
         guard let raw else { return nil }
-        var text = raw
-        if let closing = text.range(of: "</think>") { text = String(text[closing.upperBound...]) }
-        text = text.replacingOccurrences(of: "<think>", with: "")
+        guard let text = answerAfterThinking(raw) else { return nil }
         guard var line = text.split(whereSeparator: \.isNewline)
             .map({ $0.trimmingCharacters(in: .whitespaces) })
             .first(where: { !$0.isEmpty })
@@ -48,22 +46,68 @@ public enum ComposerPredictionRules {
         return line
     }
 
+    /// Whether a guess only repeats the assistant: the same words, a run of at least 20 of the
+    /// assistant's characters, or a close whole-string match. It mirrors `is_echo` in Tailscode's
+    /// `scripts/coldread/run.py`, the rule the prediction model was measured under, so a short
+    /// answer that reuses a few of the assistant's words ("Ship it now") still shows.
     public static func isEcho(_ candidate: String, of assistant: String) -> Bool {
-        let a = words(candidate)
-        let b = words(assistant)
+        let a = normalized(candidate)
+        let b = normalized(assistant)
         guard !a.isEmpty, !b.isEmpty else { return false }
-        let candidateJoined = a.joined(separator: " ")
-        let assistantJoined = b.joined(separator: " ")
-        if candidateJoined == assistantJoined { return true }
-        if candidateJoined.count >= 12, assistantJoined.contains(candidateJoined) { return true }
-        let uniqueA = Set(a)
-        let uniqueB = Set(b)
-        guard uniqueA.count >= 3 else { return false }
-        let shared = uniqueA.intersection(uniqueB).count
-        return Double(shared) / Double(uniqueA.count) >= 0.8
+        if a == b { return true }
+        if a.count >= 20, b.contains(a) { return true }
+        return similarity(Array(a), Array(b)) >= 0.82
     }
 
-    private static func words(_ text: String) -> [String] {
-        text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    /// The reply with any reasoning block removed, or nil when the block never closed and the
+    /// first line would be the model's own thinking.
+    private static func answerAfterThinking(_ raw: String) -> String? {
+        if let closing = raw.range(of: "</think>", options: .backwards) {
+            return String(raw[closing.upperBound...])
+        }
+        return raw.contains("<think>") ? nil : raw
+    }
+
+    /// Lowercased letters and digits, every other run collapsed to one space.
+    private static func normalized(_ text: String) -> String {
+        text.lowercased()
+            .split { !$0.isLetter && !$0.isNumber }
+            .joined(separator: " ")
+    }
+
+    /// Ratcliff/Obershelp similarity, `2 * matched / (a.count + b.count)`, as Python's
+    /// `difflib.SequenceMatcher.ratio()` reports it. Pairs too different in length to reach the
+    /// echo threshold return their upper bound without being compared.
+    private static func similarity(_ a: [Character], _ b: [Character]) -> Double {
+        let total = a.count + b.count
+        guard total > 0 else { return 1 }
+        let bound = 2 * Double(min(a.count, b.count)) / Double(total)
+        guard bound >= 0.82 else { return bound }
+        return 2 * Double(matched(a, 0..<a.count, b, 0..<b.count)) / Double(total)
+    }
+
+    /// Characters matched by recursively taking the longest common block and matching what lies
+    /// on either side of it.
+    private static func matched(
+        _ a: [Character], _ ar: Range<Int>, _ b: [Character], _ br: Range<Int>
+    ) -> Int {
+        guard !ar.isEmpty, !br.isEmpty else { return 0 }
+        var best = (length: 0, a: ar.lowerBound, b: br.lowerBound)
+        var previous = [Int](repeating: 0, count: br.count + 1)
+        for i in ar {
+            var current = [Int](repeating: 0, count: br.count + 1)
+            for (offset, j) in br.enumerated() where a[i] == b[j] {
+                let length = previous[offset] + 1
+                current[offset + 1] = length
+                if length > best.length {
+                    best = (length, i - length + 1, j - length + 1)
+                }
+            }
+            previous = current
+        }
+        guard best.length > 0 else { return 0 }
+        return best.length
+            + matched(a, ar.lowerBound..<best.a, b, br.lowerBound..<best.b)
+            + matched(a, (best.a + best.length)..<ar.upperBound, b, (best.b + best.length)..<br.upperBound)
     }
 }
