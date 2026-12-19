@@ -138,7 +138,7 @@ public struct BridgeBackend: CodingAgentBackend {
             permissions: (status.permissions ?? 0) >= 1, claude: status.claudeInstalled ?? true)
         return ServerHealth(
             healthy: true, version: status.version, access: status.access,
-            hasClaudeCode: status.claudeInstalled ?? true)
+            hasClaudeCode: status.claudeInstalled ?? true, phones: status.phones)
     }
 
     /// Read conditionally, like a transcript: a bridge whose list has not moved since this process
@@ -1636,6 +1636,9 @@ struct BRStatus: Decodable {
     let claudeInstalled: Bool?
     /// The version of model peers, absent on a bridge before 1.72.
     let peers: Int?
+    /// How many phones and iPads registered for pushes in the last 30 days, absent on a bridge
+    /// before 1.76.
+    let phones: Int?
 }
 
 struct BRFileEntry: Decodable {

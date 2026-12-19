@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.102.0
+
+### Added
+- `ServerHealth.phones`: how many phones and iPads running the iOS app registered with a bridge for pushes in the last 30 days, read from `/status` (tailscode-server 1.76.0), nil from a bridge that does not say. A desk reads it to stop offering the phone app to someone who already carries it.
+
 ## 0.101.0
 
 ### Added

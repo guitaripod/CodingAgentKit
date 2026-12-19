@@ -750,14 +750,19 @@ public struct ServerHealth: Sendable, Hashable {
     /// so: such a machine works through the other agents it hosts, so a client offers none of
     /// Claude's models there and asks for no Claude sign-in.
     public var hasClaudeCode: Bool
+    /// How many phones and iPads running the iOS app registered with the server for pushes in
+    /// the last 30 days. Nil is a server that does not say.
+    public var phones: Int?
 
     public init(
-        healthy: Bool, version: String? = nil, access: ServerAccess? = nil, hasClaudeCode: Bool = true
+        healthy: Bool, version: String? = nil, access: ServerAccess? = nil, hasClaudeCode: Bool = true,
+        phones: Int? = nil
     ) {
         self.healthy = healthy
         self.version = version
         self.access = access
         self.hasClaudeCode = hasClaudeCode
+        self.phones = phones
     }
 }
 
