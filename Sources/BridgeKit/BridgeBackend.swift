@@ -1844,6 +1844,21 @@ extension BridgeBackend {
         _ = try await http.send(
             builder.request(.post, "/sessions/\(sessionID)/live-activity", body: body))
     }
+
+    /// `POST /sessions/:id/live-activity/board` of tailscode-server 1.75.0. A server from before
+    /// it answers 404, which reads as a server that does not push boards.
+    public func registerLiveActivityRow(
+        _ registration: LiveActivityRegistration, for sessionID: String
+    ) async throws -> Bool {
+        let body = try BridgeCoding.encoder.encode(registration)
+        do {
+            _ = try await http.send(
+                builder.request(.post, "/sessions/\(sessionID)/live-activity/board", body: body))
+            return true
+        } catch AgentError.http(let status, _) where status == 404 || status == 405 {
+            return false
+        }
+    }
 }
 
 extension BridgeBackend {

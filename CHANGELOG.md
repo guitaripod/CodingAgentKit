@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.101.0
+
+### Added
+- A chat can be a row on its server's board instead of a Live Activity of its own: `CodingAgentBackend.registerLiveActivityRow(_:for:)` registers it with `POST /sessions/:id/live-activity/board` (tailscode-server 1.75.0) and answers false on a server too old for boards, which a client reads as "keep this row yourself". `LiveActivityStarter.board` asks the server to start a board with a push instead of a card.
+
 ## 0.100.0
 
 ### Added

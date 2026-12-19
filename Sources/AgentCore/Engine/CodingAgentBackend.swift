@@ -1150,6 +1150,11 @@ public protocol CodingAgentBackend: Sendable {
     /// Activity updates over APNs while the app is suspended. No-op for
     /// backends without push infrastructure.
     func registerLiveActivity(_ registration: LiveActivityRegistration, for sessionID: String) async throws
+    /// Registers a conversation as a row of the device's board, the one Live Activity that
+    /// follows every chat of a server: `registration.token` is the board's push token, shared by
+    /// every row. Answers whether the server pushes the board; a server from before boards, or a
+    /// backend without push infrastructure, answers false and the app keeps the board itself.
+    func registerLiveActivityRow(_ registration: LiveActivityRegistration, for sessionID: String) async throws -> Bool
     /// Registers the app's APNs device token server-wide, so the backend can push
     /// turn-completion alerts and silent usage refreshes while the app is
     /// suspended. No-op for backends without push infrastructure.

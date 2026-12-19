@@ -36,6 +36,10 @@ public struct LiveActivityRegistration: Sendable, Codable {
 /// starts opens the right chat and the app that wakes for it hands the card's token to the right
 /// server. `follows` is the person's choice to have turns started elsewhere followed at all;
 /// `cardLimit` caps how many cards stand at once; `muted` are the chats never to start one for.
+/// `board` says the installation follows every chat of a server on one card, the board: `token`
+/// is then the board's push-to-start token, a server starts a board rather than a card, and
+/// `cardLimit` counts the board's live rows. A wire word, added and never renamed; omitted when
+/// nil, so a bridge from before it reads the starter as it always did.
 public struct LiveActivityStarter: Sendable, Codable, Equatable {
     public var token: String
     public var deviceID: String
@@ -44,10 +48,11 @@ public struct LiveActivityStarter: Sendable, Codable, Equatable {
     public var follows: Bool
     public var cardLimit: Int?
     public var muted: [String]?
+    public var board: Bool?
 
     public init(
         token: String, deviceID: String, profileID: String, profileName: String, follows: Bool,
-        cardLimit: Int? = nil, muted: [String]? = nil
+        cardLimit: Int? = nil, muted: [String]? = nil, board: Bool? = nil
     ) {
         self.token = token
         self.deviceID = deviceID
@@ -56,6 +61,7 @@ public struct LiveActivityStarter: Sendable, Codable, Equatable {
         self.follows = follows
         self.cardLimit = cardLimit
         self.muted = muted
+        self.board = board
     }
 }
 
@@ -63,4 +69,8 @@ extension CodingAgentBackend {
     public func registerLiveActivity(
         _ registration: LiveActivityRegistration, for sessionID: String
     ) async throws {}
+
+    public func registerLiveActivityRow(
+        _ registration: LiveActivityRegistration, for sessionID: String
+    ) async throws -> Bool { false }
 }
