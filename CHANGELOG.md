@@ -3,8 +3,8 @@
 ## 0.103.0
 
 ### Added
-- `ToolCall.made`: the pictures, videos and songs a call wrote, as the bridge proved them on its disk (tailscode-server 1.77.0), so a client shows what a turn made even when the reply never names its path. Nil from a server that says nothing.
-- `ServerFile.preview(of:fit:)`: the same `/files/raw?path=` picture asked for no longer than `fit` pixels on its longer side, which a bridge from 1.77.0 answers with a small cached copy and an older one with the whole file.
+- `ToolCall.made`: the pictures, videos and songs a call wrote, as the bridge proved them on its disk (tailscode-server 1.78.0), so a client shows what a turn made even when the reply never names its path. Nil from a server that says nothing.
+- `ServerFile.preview(of:fit:)`: the same `/files/raw?path=` picture asked for no longer than `fit` pixels on its longer side, which a bridge from 1.78.0 answers with a small cached copy and an older one with the whole file.
 
 ## 0.102.0
 
