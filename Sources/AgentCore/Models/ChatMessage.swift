@@ -28,6 +28,9 @@ public struct ToolCall: Sendable, Hashable, Codable {
     /// absent on a background call that is still out, which is exactly what makes it the fact a
     /// reader can trust: a launch that succeeded says only that something started.
     public var background: BackgroundOutcome?
+    /// The pictures, videos and songs the call wrote, as the server proved them on its disk: a
+    /// file the call named whose last change fell while it ran. Nil where the server says nothing.
+    public var made: [FileReference]?
 
     public init(
         id: String,
@@ -36,7 +39,8 @@ public struct ToolCall: Sendable, Hashable, Codable {
         input: JSONValue? = nil,
         output: String? = nil,
         title: String? = nil,
-        background: BackgroundOutcome? = nil
+        background: BackgroundOutcome? = nil,
+        made: [FileReference]? = nil
     ) {
         self.id = id
         self.name = name
@@ -45,6 +49,7 @@ public struct ToolCall: Sendable, Hashable, Codable {
         self.output = output
         self.title = title
         self.background = background
+        self.made = made
     }
 }
 

@@ -17,6 +17,18 @@ public enum ServerFile {
         return FileReference(path: path, mime: mime, url: url, filename: basename(path))
     }
 
+    /// The same picture asked for no longer than `fit` pixels on its longer side, which a bridge
+    /// that cuts previews answers with a small copy and an older one with the whole file. Nil for
+    /// a reference not read by path under `route`, which has no smaller copy to ask for.
+    public static func preview(of file: FileReference, fit: Int) -> FileReference? {
+        guard fit > 0, let url = file.url, url.hasPrefix(route + "?"), url.contains("path=") else {
+            return nil
+        }
+        var copy = file
+        copy.url = url + "&fit=\(fit)"
+        return copy
+    }
+
     /// The path a reference under `route` names, or nil for any other reference.
     public static func path(of file: FileReference) -> String? {
         guard let url = file.url, url.hasPrefix(route + "?"),

@@ -88,6 +88,20 @@ private let deltaForMessageA =
         #expect(tool.input?["command"]?.stringValue == "ls -la")
     }
 
+    @Test func toolEventCarriesTheMediaTheCallMade() {
+        var decoder = BridgeEventDecoder()
+        let event = decoder.decode(
+            sse(
+                #"{"type":"tool","messageID":"m","tool":{"id":"c9","name":"Bash","input":"{}","output":"ok","status":"completed","made":[{"path":"/tmp/out.png","mime":"image/png","filename":"out.png","url":"/files/raw?path=%2Ftmp%2Fout.png&rev=c9"}]}}"#
+            ))
+        guard case .partUpserted(_, let part)? = event, case .tool(let tool) = part.kind else {
+            Issue.record("expected tool partUpserted, got \(String(describing: event))")
+            return
+        }
+        #expect(tool.made?.map(\.path) == ["/tmp/out.png"])
+        #expect(tool.made?.first?.mime == "image/png")
+    }
+
     @Test func toolEventToleratesUnparseableInputAsNil() {
         var decoder = BridgeEventDecoder()
         let event = decoder.decode(

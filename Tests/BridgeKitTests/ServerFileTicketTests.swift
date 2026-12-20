@@ -146,4 +146,11 @@ final class TicketBridge: @unchecked Sendable {
             _ = try await Self.backend("missing.test").streamingURL(for: Self.clip)
         }
     }
+
+    @Test func aPreviewAsksTheSameFileNoLongerThanTheFit() {
+        let file = ServerFile.reference(path: "/tmp/a b.png", mime: "image/png", revision: "t1")
+        #expect(ServerFile.preview(of: file, fit: 1280)?.url == file.url! + "&fit=1280")
+        #expect(ServerFile.preview(of: FileReference(url: "/files/raw?ticket=x"), fit: 1280) == nil)
+        #expect(ServerFile.preview(of: FileReference(url: "https://x/y.png"), fit: 1280) == nil)
+    }
 }
