@@ -2,6 +2,10 @@ import AgentCore
 import Foundation
 import Testing
 
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
 @testable import BridgeKit
 
 @Suite("A board row as tailscode-server reads it", .serialized)
