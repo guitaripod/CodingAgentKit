@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.104.0
+
+### Added
+- `ModelInfo.family`: the model's name as its author wrote it (`Qwen4-35B-A3B-Optimus-Crime`), read from `/agents/models` (tailscode-server 1.80.0) where a local server describes the model, so a client can tell whose a codenamed model is. Nil from a server that says nothing.
+
 ## 0.103.0
 
 ### Added

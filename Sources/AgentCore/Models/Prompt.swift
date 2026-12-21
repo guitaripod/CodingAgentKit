@@ -116,13 +116,17 @@ public struct ModelInfo: Identifiable, Sendable, Hashable, Codable {
     public var agentName: String?
     /// Why the model's provider would not answer lately, while the server believes it still stands.
     public var refusal: ModelRefusal?
+    /// The model's name as its author wrote it (`Qwen4-35B-A3B-Optimus-Crime`), where the server
+    /// that runs it says, for a model whose id and name are a codename that names no maker.
+    public var family: String?
 
     public init(
         id: String, name: String, providerID: String, capabilities: ModelCapabilities? = nil,
         variants: [String]? = nil, contextWindow: Int? = nil, agentName: String? = nil,
-        refusal: ModelRefusal? = nil
+        refusal: ModelRefusal? = nil, family: String? = nil
     ) {
         self.refusal = refusal
+        self.family = family
         self.id = id
         self.name = name
         self.providerID = providerID

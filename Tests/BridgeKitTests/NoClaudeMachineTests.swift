@@ -18,7 +18,8 @@ private func backend(host: String) -> BridgeBackend {
 
 private let agentModels = """
     [{"id":"omp/local/small","name":"Small","provider":"omp","providerName":"Oh My Pi"},
-     {"id":"omp/local/big","name":"Big","provider":"omp","providerName":"Oh My Pi"}]
+     {"id":"omp/local/big","name":"Big","provider":"omp","providerName":"Oh My Pi",
+      "family":"Qwen4-35B-A3B-Optimus-Crime"}]
     """
 
 /// A bridge on a machine without Claude Code works through the agents it hosts, and one that
@@ -36,6 +37,7 @@ private let agentModels = """
         #expect(health.hasClaudeCode == false)
         let models = try await backend.availableModels()
         #expect(models.map(\.id) == ["omp/local/small", "omp/local/big"])
+        #expect(models.map(\.family) == [nil, "Qwen4-35B-A3B-Optimus-Crime"])
         #expect(try await backend.defaultModel() == models.first?.selection)
     }
 
