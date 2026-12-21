@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.105.0
+
+### Added
+- **A transcript is re-read as a difference.** A bridge that says `tail` on `/status` (tailscode-server 1.81.0) answers a read of a held conversation with the messages that changed (`226`, `A-IM: tailscode-messages`), and `BridgeBackend.transcript(for:)` merges them into the copy it holds. A difference that does not fit the copy is dropped and the conversation is read whole. An older bridge answers in full, as before.
+- `BridgeBackend.recentTranscript(for:limit:)`: a chat this process holds no copy of shows its newest messages before the whole of it has been read. Asked only of a bridge that can answer it.
+- `BackendCapabilities.transcriptReadsDifferences`: the whole read costs only what changed, so the engine always makes it and never splices an end, which cannot see a change above where it joins.
+- `HTTPClient.sendConditional(_:ifNoneMatch:accepting:)` and `ConditionalReply.difference`. An exhaustive switch over `ConditionalReply` has a new case to answer.
+
+### Changed
+- A re-read that finds the conversation as it is no longer rebuilds it.
+- Finding where a buffered answer meets the server's copy takes one pass instead of one per length, which held a long answer up for the better part of a second.
+
 ## 0.104.0
 
 ### Added
