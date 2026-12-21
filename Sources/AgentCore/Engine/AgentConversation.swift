@@ -1156,14 +1156,28 @@ public actor AgentConversation {
     /// they meet — the longest opening of the buffer that the server's text already ends with — and
     /// that is a thing to be found rather than counted, since nothing here knows how much of the
     /// server's account predates the buffer entirely.
-    private static func overlap(of buffered: String, alreadyIn served: String) -> Int {
-        let limit = min(buffered.count, served.count)
-        guard limit > 0 else { return 0 }
-        for length in stride(from: limit, through: 1, by: -1)
-        where served.hasSuffix(buffered.prefix(length)) {
-            return length
+    ///
+    /// Found in one pass over both (Knuth, Morris and Pratt's failure table): trying every length
+    /// in turn walked the buffer once for each, which on a long answer held the conversation for
+    /// the better part of a second.
+    static func overlap(of buffered: String, alreadyIn served: String) -> Int {
+        let opening = Array(buffered)
+        guard !opening.isEmpty else { return 0 }
+        var fallback = [Int](repeating: 0, count: opening.count)
+        var matched = 0
+        for index in opening.indices.dropFirst() {
+            while matched > 0, opening[index] != opening[matched] { matched = fallback[matched - 1] }
+            if opening[index] == opening[matched] { matched += 1 }
+            fallback[index] = matched
         }
-        return 0
+        matched = 0
+        for character in served.suffix(opening.count) {
+            while matched > 0, matched == opening.count || character != opening[matched] {
+                matched = fallback[matched - 1]
+            }
+            if character == opening[matched] { matched += 1 }
+        }
+        return matched
     }
 
     private static func text(of message: ChatMessage) -> String {
