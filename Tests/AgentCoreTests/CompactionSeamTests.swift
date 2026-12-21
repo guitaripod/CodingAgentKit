@@ -43,6 +43,7 @@ private func seam(_ id: String, at offset: TimeInterval) -> ChatMessage {
         backend.serveRunningCompaction(started)
         let conversation = AgentConversation(
             backend: backend, sessionID: "mock", policy: fastPolicy)
+        await conversation.useRefreshGate(RefreshGate(limit: 2))
         let observer = Task { for await _ in await conversation.states() {} }
 
         func becomes(_ predicate: @Sendable (ConversationState) -> Bool, within polls: Int = 150)

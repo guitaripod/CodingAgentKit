@@ -446,7 +446,7 @@ private let itemJSON =
     }
 
     @Test func aBridgeWithoutAQueueSaysNothingAboutIt() async throws {
-        let host = "silent.test"
+        let host = "silent-queue.test"
         let bridge = QueueBridge.named(host)
         bridge.publish(200, #"{"healthy":true}"#, at: "/status")
         bridge.publish(200, #"{"id":"s1","title":"t","messages":[]}"#, at: "/sessions/s1")
