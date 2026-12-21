@@ -1962,8 +1962,7 @@ public actor AgentConversation {
             }
             let toInstall = read.messages ?? snapshot.messages
             let nothingNew =
-                read.messages != nil && toInstall.count == preRefresh.count
-                && toInstall.last?.id == preRefresh.last?.id && toInstall == preRefresh
+                toInstall == reducer.snapshot || (read.messages != nil && toInstall == preRefresh)
             if !nothingNew {
                 installReducer(
                     MessageReducer(agentType: backend.agentType, messages: toInstall))
