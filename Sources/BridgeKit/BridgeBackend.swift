@@ -23,6 +23,7 @@ public struct BridgeBackend: CodingAgentBackend {
         value.supportsTerminals = machineFacts.holdsTerminals
         value.transcriptCarriesSidecar = detailSupport.isSupported
         value.supportsPeers = peerSupport.isSupported
+        value.transcriptReadsDifferences = tailSupport.isSupported
         return value
     }
 
@@ -93,6 +94,9 @@ public struct BridgeBackend: CodingAgentBackend {
     /// Whether this bridge's session read carries the goal and the cut-off turn (`detail`).
     let detailSupport: BridgeQueueSupport
     let peerSupport: BridgeQueueSupport
+    /// Whether this bridge answers part of a session read (`tail`): the end of it, and what
+    /// changed since the copy a client holds.
+    let tailSupport: BridgeQueueSupport
     let machineFacts: BridgeMachineFacts
     private let stream: BridgeStream
     private let transcripts: BridgeTranscripts
@@ -115,6 +119,7 @@ public struct BridgeBackend: CodingAgentBackend {
         self.detailSupport = BridgeQueueRegistry.support(
             config: config, agentType: agentType, fact: "detail")
         self.peerSupport = BridgeQueueRegistry.support(config: config, agentType: agentType, fact: "peers")
+        self.tailSupport = BridgeQueueRegistry.support(config: config, agentType: agentType, fact: "tail")
         self.machineFacts = BridgeMachineRegistry.facts(config: config, agentType: agentType)
     }
 
@@ -131,6 +136,7 @@ public struct BridgeBackend: CodingAgentBackend {
         queueSupport.record((status.queue ?? 0) >= 1)
         detailSupport.record((status.detail ?? 0) >= 1)
         peerSupport.record((status.peers ?? 0) >= 1)
+        tailSupport.record((status.tail ?? 0) >= 1)
         machineFacts.record(
             schedules: (status.schedules ?? 0) >= 1, agents: (status.agents ?? 0) >= 1,
             experts: (status.experts ?? 0) >= 1, terminals: (status.terminals ?? 0) >= 1,
@@ -152,7 +158,7 @@ public struct BridgeBackend: CodingAgentBackend {
             if let held { return held.sessions }
             transcripts.holdList(etag: nil, sessions: [])
             return try await listSessions()
-        case .modified(let data, let etag):
+        case .modified(let data, let etag), .difference(let data, let etag):
             let sessions = try BridgeCoding.decoder.decode([BRLenient<BRSummary>].self, from: data)
                 .compactMap(\.value).map { $0.session(agentType: agentType) }
             transcripts.holdList(etag: etag, sessions: sessions)
@@ -273,11 +279,16 @@ public struct BridgeBackend: CodingAgentBackend {
     /// exactly as it was read. A bridge too old to validate simply answers in full every time. A
     /// copy read before this process learned that the bridge carries the sidecar has none, and is
     /// read again whole rather than handed back without its goal.
+    ///
+    /// A bridge from 1.81.0 that still remembers the answer the held copy came from sends only what
+    /// changed since, and the copy is brought up to date here. A difference that does not fit what
+    /// is held is thrown away and the conversation is read whole.
     public func transcript(for sessionID: String) async throws -> TranscriptSnapshot {
         let held = transcripts.held(sessionID)
         async let learned: Void = learnQueueSupport()
         let reply = try await http.sendConditional(
-            builder.request(.get, "/sessions/\(sessionID)"), ifNoneMatch: held?.etag)
+            builder.request(.get, "/sessions/\(sessionID)"), ifNoneMatch: held?.etag,
+            accepting: BRTranscriptDelta.manipulation)
         await learned
         switch reply {
         case .notModified:
@@ -286,32 +297,72 @@ public struct BridgeBackend: CodingAgentBackend {
             }
             transcripts.forget(sessionID)
             return try await transcript(for: sessionID)
+        case .difference(let data, let etag):
+            guard let held, let session = try? BridgeCoding.decoder.decode(BRSession.self, from: data),
+                let delta = session.delta,
+                let messages = delta.applied(
+                    to: held.snapshot.messages, adding: messages(in: session), agentType: agentType)
+            else {
+                transcripts.forget(sessionID)
+                return try await transcript(for: sessionID)
+            }
+            let snapshot = snapshot(of: session, asked: sessionID, messages: messages)
+            transcripts.hold(sessionID, etag: etag, snapshot: snapshot, bytes: delta.bytes ?? held.bytes)
+            return snapshot
         case .modified(let data, let etag):
             let session = try BridgeCoding.decoder.decode(BRSession.self, from: data)
-            let snapshot = TranscriptSnapshot(
-                messages: session.messages.compactMap(\.value).map { $0.chat(agentType: agentType) },
-                status: (session.turnOpen ?? session.active).map { $0 ? .running : .idle },
-                backgroundWork: BackgroundWork.reported(
-                    tasks: session.backgroundTasks, task: session.backgroundTask,
-                    since: session.backgroundSince, stalled: session.backgroundStalled),
-                retry: session.retry?.retry,
-                revert: session.revert?.value?.revert,
-                canRevert: session.canRevert,
-                queue: session.queue.map {
-                    QueueSnapshot(items: BRQueueItem.items($0), paused: session.queuePaused ?? false)
-                },
-                sidecar: detailSupport.isSupported
-                    ? TranscriptSidecar(
-                        goal: session.goal?.goal, interruption: session.interruption?.interruption)
-                    : nil,
-                chapters: session.chapters?.compactMap(\.value),
-                chaptersRevision: session.chaptersRevision ?? 0,
-                permissions: machineFacts.holdsPermissions
-                    ? (session.permissions ?? []).compactMap(\.value).map { $0.request(sessionID: sessionID) }
-                    : nil)
+            let snapshot = snapshot(of: session, asked: sessionID, messages: messages(in: session))
             transcripts.hold(sessionID, etag: etag, snapshot: snapshot, bytes: data.count)
             return snapshot
         }
+    }
+
+    /// The end of a conversation this process holds no copy of, so a chat opened for the first time
+    /// is on screen before the whole of it has been read. One already held needs none: the read of
+    /// the whole costs only what changed. A bridge that cannot answer an end would send everything
+    /// twice, so it is not asked.
+    public func recentTranscript(for sessionID: String, limit: Int) async throws -> TranscriptSnapshot? {
+        guard transcripts.held(sessionID) == nil else { return nil }
+        await learnQueueSupport()
+        guard tailSupport.isSupported else { return nil }
+        let data = try await http.send(
+            builder.request(
+                .get, "/sessions/\(sessionID)",
+                query: [URLQueryItem(name: "last", value: String(limit))]))
+        let session = try BridgeCoding.decoder.decode(BRSession.self, from: data)
+        var tail = snapshot(of: session, asked: sessionID, messages: messages(in: session))
+        tail.sidecar = nil
+        return tail
+    }
+
+    private func messages(in session: BRSession) -> [ChatMessage] {
+        session.messages.compactMap(\.value).map { $0.chat(agentType: agentType) }
+    }
+
+    private func snapshot(
+        of session: BRSession, asked sessionID: String, messages: [ChatMessage]
+    ) -> TranscriptSnapshot {
+        TranscriptSnapshot(
+            messages: messages,
+            status: (session.turnOpen ?? session.active).map { $0 ? .running : .idle },
+            backgroundWork: BackgroundWork.reported(
+                tasks: session.backgroundTasks, task: session.backgroundTask,
+                since: session.backgroundSince, stalled: session.backgroundStalled),
+            retry: session.retry?.retry,
+            revert: session.revert?.value?.revert,
+            canRevert: session.canRevert,
+            queue: session.queue.map {
+                QueueSnapshot(items: BRQueueItem.items($0), paused: session.queuePaused ?? false)
+            },
+            sidecar: detailSupport.isSupported
+                ? TranscriptSidecar(
+                    goal: session.goal?.goal, interruption: session.interruption?.interruption)
+                : nil,
+            chapters: session.chapters?.compactMap(\.value),
+            chaptersRevision: session.chaptersRevision ?? 0,
+            permissions: machineFacts.holdsPermissions
+                ? (session.permissions ?? []).compactMap(\.value).map { $0.request(sessionID: sessionID) }
+                : nil)
     }
 
     /// Where the bridge's record of the session stands, in one small answer: when it last moved,
@@ -818,6 +869,8 @@ struct BRSession: Decodable {
     /// Each message on its own: one this client cannot read is left out rather than failing every
     /// read of the conversation it belongs to.
     let messages: [BRLenient<BRMessage>]
+    /// How ``messages`` joins the copy already held, when the bridge sent only what changed.
+    let delta: BRTranscriptDelta?
     let lastCostUSD: Double?
     let lastTokens: Int?
     let goal: BRGoal?
@@ -865,6 +918,34 @@ struct BRSession: Decodable {
             agentID: agent, agentName: agentName, isScheduled: scheduleID == nil ? nil : true,
             expertID: (expertID?.isEmpty ?? true) ? nil : expertID, isImported: imported,
             askedBy: askedBy?.value)
+    }
+}
+
+/// How the messages of a partial session read join the ones a client already holds: everything up
+/// to and including ``through`` stands, save the messages ``rewritten`` replaces, and the read's own
+/// messages follow it.
+struct BRTranscriptDelta: Decodable {
+    static let manipulation = "tailscode-messages"
+
+    let through: String
+    let rewritten: [BRLenient<BRMessage>]?
+    /// What the whole conversation weighs, which is what a held copy is budgeted by.
+    let bytes: Int?
+
+    /// The conversation as a whole read would have given it, or nil when this difference does not
+    /// fit the copy held: a message it names is not there, or one it carries cannot be read.
+    func applied(
+        to held: [ChatMessage], adding: [ChatMessage], agentType: AgentType
+    ) -> [ChatMessage]? {
+        guard let joint = held.lastIndex(where: { $0.id == through }) else { return nil }
+        var messages = Array(held[...joint])
+        for raw in rewritten ?? [] {
+            guard let message = raw.value?.chat(agentType: agentType),
+                let index = messages.lastIndex(where: { $0.id == message.id })
+            else { return nil }
+            messages[index] = message
+        }
+        return messages + adding
     }
 }
 
@@ -1638,6 +1719,8 @@ struct BRStatus: Decodable {
     let claudeInstalled: Bool?
     /// The version of model peers, absent on a bridge before 1.72.
     let peers: Int?
+    /// The version of the partial session reads, absent on a bridge before 1.81.
+    let tail: Int?
     /// How many phones and iPads registered for pushes in the last 30 days, absent on a bridge
     /// before 1.76.
     let phones: Int?

@@ -1708,7 +1708,14 @@ public actor AgentConversation {
     /// holds is the opposite case: the conversation was rewritten above what this device has, and
     /// only the whole of it can say what it is now. So is a record that moved and an end that says
     /// nothing did, and a beginning that no longer checks out.
+    ///
+    /// A backend whose whole read costs only the difference is always asked for the whole: the
+    /// server compares every message, so its answer is exact where a spliced end is a good guess.
     private func readTranscript(behind held: [ChatMessage]) async throws -> TranscriptReading {
+        if backend.capabilities.transcriptReadsDifferences {
+            return TranscriptReading(
+                snapshot: try await backend.transcript(for: sessionID), verifies: true)
+        }
         if let anchor = suffixAnchor(held: held) {
             guard let suffix = try? await backend.transcript(for: sessionID, after: anchor),
                 let joined = Self.joining(suffix.messages, after: anchor, onto: held)

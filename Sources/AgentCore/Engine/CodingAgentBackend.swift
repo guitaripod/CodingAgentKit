@@ -74,6 +74,10 @@ public struct BackendCapabilities: Sendable, Hashable {
     /// The transcript read answers the conversation's goal and cut-off turn as well
     /// (``TranscriptSnapshot/sidecar``), so a refresh asks for neither separately.
     public var transcriptCarriesSidecar: Bool
+    /// The whole-transcript read costs what changed since the last one: the backend holds what it
+    /// read and the server answers with the difference. A refresh then has nothing to gain from
+    /// reading an end and splicing it on, which cannot see a change above where it joins.
+    public var transcriptReadsDifferences: Bool
     /// The server keeps schedules and asks them itself (``MachineScheduling``).
     public var supportsSchedules: Bool
     /// The server hosts ACP agents beside its own (``MachineAgentHosting``).
@@ -140,6 +144,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         reportsMessageCompletion: Bool = true,
         reportsInterruptions: Bool = false,
         transcriptCarriesSidecar: Bool = false,
+        transcriptReadsDifferences: Bool = false,
         supportsTranscriptSearch: Bool = false,
         supportsBackgroundStop: Bool = false,
         supportsSchedules: Bool = false,
@@ -180,6 +185,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         self.reportsMessageCompletion = reportsMessageCompletion
         self.reportsInterruptions = reportsInterruptions
         self.transcriptCarriesSidecar = transcriptCarriesSidecar
+        self.transcriptReadsDifferences = transcriptReadsDifferences
         self.supportsTranscriptSearch = supportsTranscriptSearch
         self.supportsBackgroundStop = supportsBackgroundStop
         self.supportsSchedules = supportsSchedules

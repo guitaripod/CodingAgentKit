@@ -84,6 +84,8 @@ public struct HTTPClient: Sendable {
     /// the server's word that the copy already held is still the current one.
     public enum ConditionalReply: Sendable {
         case modified(Data, etag: String?)
+        /// What changed since the copy whose validator went out, in the manipulation asked for.
+        case difference(Data, etag: String?)
         case notModified
     }
 
@@ -94,18 +96,31 @@ public struct HTTPClient: Sendable {
     ///
     /// A 304 counts only when a validator went out: a server that answers one to an unconditional
     /// request is reporting an error, and it is thrown as one.
-    public func sendConditional(_ request: URLRequest, ifNoneMatch etag: String?) async throws
-        -> ConditionalReply
-    {
+    ///
+    /// `manipulation` names a way the caller can put a difference together with the copy it holds
+    /// (RFC 3229). It goes out in `A-IM` beside the validator, and a server that knows it answers
+    /// `226` naming it back in `IM`; one that does not answers in full, as if nothing had been said.
+    public func sendConditional(
+        _ request: URLRequest, ifNoneMatch etag: String?, accepting manipulation: String? = nil
+    ) async throws -> ConditionalReply {
         var conditional = request
-        if let etag { conditional.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        if let etag {
+            conditional.setValue(etag, forHTTPHeaderField: "If-None-Match")
+            if let manipulation { conditional.setValue(manipulation, forHTTPHeaderField: "A-IM") }
+        }
         let (data, http) = try await exchange(conditional, timeout: policy.requestTimeout)
         if http.statusCode == 304, etag != nil { return .notModified }
         guard (200..<300).contains(http.statusCode) else {
             throw AgentError.http(
                 status: http.statusCode, body: String(data: data, encoding: .utf8) ?? "")
         }
-        return .modified(data, etag: http.value(forHTTPHeaderField: "ETag"))
+        let served = http.value(forHTTPHeaderField: "ETag")
+        if http.statusCode == 226, etag != nil, let manipulation,
+            http.value(forHTTPHeaderField: "IM") == manipulation
+        {
+            return .difference(data, etag: served)
+        }
+        return .modified(data, etag: served)
     }
 
     /// What the server actually said, whatever that was. Every other method on this type turns a

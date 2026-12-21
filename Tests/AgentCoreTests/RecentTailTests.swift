@@ -132,4 +132,31 @@ private struct Watched {
         #expect(AgentConversation.splice([message("x", "new", at: 1)], onto: heldMessages) == nil)
         #expect(AgentConversation.splice([], onto: heldMessages) == nil)
     }
+
+    /// An end spliced onto what is held cannot see a change above where it joins, so a server that
+    /// answers the whole read with the difference is asked for the whole.
+    @Test func aServerThatAnswersDifferencesIsReadWholeSoAChangeFarUpIsSeen() async {
+        let ids = (0..<20).flatMap { ["u\($0)", "a\($0)"] }
+        let backend = MockBackend(
+            agentType: .openCode, script: [], interactive: true,
+            capabilities: BackendCapabilities(
+                supportsFileBrowsing: false, supportsDiffs: false, supportsPermissions: false,
+                supportsMultipleSessions: true, supportsModelSelection: false,
+                supportsAttachments: false, transcriptReadsDifferences: true))
+        backend.serveRecentTranscript(true)
+        backend.serveBeginningCheck(true)
+        for (index, id) in ids.enumerated() {
+            backend.serveInTranscriptOnly(message(id, "held \(id)", at: Double(index)), for: "mock")
+        }
+        let watched = Watched(backend)
+        await watched.conversation.useRefreshGate(RefreshGate(limit: 2))
+        #expect(await watched.becomes { $0.messages.count == 40 && $0.hasLoadedTranscript })
+
+        backend.serveInTranscriptOnly(message("a1", "ended while away", at: 3), for: "mock")
+        await watched.conversation.reconnect()
+
+        #expect(await watched.becomes { $0.messages[3].text == "ended while away" })
+        #expect(backend.beginningCheckReads == 0)
+        watched.observer.cancel()
+    }
 }
