@@ -31,6 +31,10 @@ public struct ToolCall: Sendable, Hashable, Codable {
     /// The pictures, videos and songs the call wrote, as the server proved them on its disk: a
     /// file the call named whose last change fell while it ran. Nil where the server says nothing.
     public var made: [FileReference]?
+    /// When the call was made, from a server that says so of a call that handed its work to the
+    /// background. A message holds the calls of a whole stretch of a turn and is dated by its
+    /// first word, so work timed from its message reads minutes longer than it ran.
+    public var launchedAt: Date?
 
     public init(
         id: String,
@@ -40,7 +44,8 @@ public struct ToolCall: Sendable, Hashable, Codable {
         output: String? = nil,
         title: String? = nil,
         background: BackgroundOutcome? = nil,
-        made: [FileReference]? = nil
+        made: [FileReference]? = nil,
+        launchedAt: Date? = nil
     ) {
         self.id = id
         self.name = name
@@ -50,6 +55,7 @@ public struct ToolCall: Sendable, Hashable, Codable {
         self.title = title
         self.background = background
         self.made = made
+        self.launchedAt = launchedAt
     }
 }
 

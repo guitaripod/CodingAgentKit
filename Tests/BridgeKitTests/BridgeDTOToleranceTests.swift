@@ -158,6 +158,21 @@ import Testing
         #expect(tool.background?.reportedAt == Self.fixedDate)
         #expect(tool.background?.isSuccess == false)
         #expect(tool.background?.answer == "no record")
+        #expect(tool.launchedAt == nil)
+    }
+
+    /// The message a call sits in is dated by its first word, so a server that knows when the call
+    /// itself was made says so and the work is timed from there.
+    @Test func aToolCarriesWhenItLaunchedItsWork() throws {
+        let tool = try decode(
+            BRTool.self,
+            #"""
+            {"id":"toolu_01","name":"Workflow","input":"{}","output":"launched","status":"completed",
+             "launchedAt":"\#(Self.fixedTimestamp)"}
+            """#
+        ).toolCall
+        #expect(tool.launchedAt == Self.fixedDate)
+        #expect(tool.background == nil)
     }
 
     /// A workflow agent names the run that fanned it out, which is the only fact that seats it on

@@ -1228,6 +1228,7 @@ struct BRTool: Decodable {
     let status: String
     let background: BRBackground?
     let made: [BRFile]?
+    let launchedAt: Date?
 
     var toolCall: ToolCall {
         var parsed: JSONValue?
@@ -1237,7 +1238,7 @@ struct BRTool: Decodable {
         return ToolCall(
             id: id, name: name, status: ToolStatus(rawValue: status) ?? .stopped,
             input: parsed, output: output, title: name, background: background?.outcome,
-            made: made.map { $0.map(\.reference) })
+            made: made.map { $0.map(\.reference) }, launchedAt: launchedAt)
     }
 }
 
