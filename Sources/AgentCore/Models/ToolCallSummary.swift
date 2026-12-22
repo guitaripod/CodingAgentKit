@@ -60,6 +60,20 @@ public struct ToolCallSummary: Sendable, Hashable {
     public let displayOutput: String?
 }
 
+extension ToolCallSummary {
+    /// The name in a saved script's file. Claude Code saves a workflow's script as its name and the
+    /// run that first launched it (`proofread-app-texts-wf_b1034a4e-2f4.js`), and a run started
+    /// again from that file carries nothing else that names it.
+    public static func savedScriptName(_ path: String) -> String? {
+        var stem = path.split(separator: "/").last.map(String.init) ?? path
+        if let dot = stem.lastIndex(of: "."), dot > stem.startIndex { stem = String(stem[..<dot]) }
+        if let run = stem.range(of: "-wf_", options: .backwards) {
+            stem = String(stem[..<run.lowerBound])
+        }
+        return stem.isEmpty ? nil : stem
+    }
+}
+
 extension ToolCall {
     public var summary: ToolCallSummary {
         ToolCallSummaryBuilder.build(self)
@@ -199,7 +213,9 @@ enum ToolCallSummaryBuilder {
     }
 
     private static func workflow(_ call: ToolCall, _ kind: ToolCallSummary.Kind) -> ToolCallSummary {
-        let name = field(call, "name") ?? field(call, "script").flatMap(scriptName)
+        let name =
+            field(call, "name") ?? field(call, "script").flatMap(scriptName)
+            ?? field(call, "scriptPath").flatMap(ToolCallSummary.savedScriptName)
         return make(kind, title: name)
     }
 

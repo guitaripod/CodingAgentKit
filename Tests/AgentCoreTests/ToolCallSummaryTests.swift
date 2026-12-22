@@ -197,4 +197,15 @@ private func call(
         ).summary
         #expect(summary.displayOutput == "ok")
     }
+
+    @Test func aWorkflowRunFromItsSavedScriptIsNamedByTheFile() {
+        let saved = ToolCall(
+            id: "w", name: "Workflow", status: .completed,
+            input: .object([
+                "scriptPath": .string("/home/a/workflows/scripts/proofread-app-texts-wf_b1034a4e-2f4.js")
+            ]))
+        #expect(saved.summary.title == "proofread-app-texts")
+        #expect(ToolCallSummary.savedScriptName("review.js") == "review")
+        #expect(ToolCallSummary.savedScriptName("") == nil)
+    }
 }
