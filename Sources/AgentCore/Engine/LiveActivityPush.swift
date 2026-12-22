@@ -16,10 +16,14 @@ public struct LiveActivityRegistration: Sendable, Codable {
     /// a tablet pushes to both and never starts a second card where one already stands. Omitted
     /// when nil, as it is from every app before it.
     public var deviceID: String?
+    /// The app holding the card is in front, where nobody sees the card, so a server may tell it of
+    /// work moving on far less often. Sent again without it as the app leaves the screen. Omitted
+    /// when nil, as it is from every app before it.
+    public var inFront: Bool?
 
     public init(
         token: String, environment: String, startedAt: Date, title: String, endAlert: String? = nil,
-        deviceID: String? = nil
+        deviceID: String? = nil, inFront: Bool? = nil
     ) {
         self.token = token
         self.environment = environment
@@ -27,6 +31,7 @@ public struct LiveActivityRegistration: Sendable, Codable {
         self.title = title
         self.endAlert = endAlert
         self.deviceID = deviceID
+        self.inFront = inFront
     }
 }
 

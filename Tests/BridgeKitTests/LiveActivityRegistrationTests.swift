@@ -40,6 +40,12 @@ struct LiveActivityRegistrationTests {
                 token: "ab", environment: "production", startedAt: Date(timeIntervalSince1970: 0),
                 title: "Fix it", deviceID: "D1"))
         #expect(body["deviceID"] as? String == "D1")
+        #expect(body["inFront"] == nil)
+        let front = try Self.body(
+            LiveActivityRegistration(
+                token: "ab", environment: "production", startedAt: Date(timeIntervalSince1970: 0),
+                title: "Fix it", deviceID: "D1", inFront: true))
+        #expect(front["inFront"] as? Bool == true)
         let device = DevicePushRegistration(
             token: "t", environment: "production",
             liveActivity: LiveActivityStarter(
