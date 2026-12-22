@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.109.0
+
+### Added
+- `LiveActivityRegistration.inFront`: whether the app holding the card is on screen, where iOS shows neither the island nor the Lock Screen over it. tailscode-server 1.85.0 then pushes work moving on every five minutes instead of every 30 seconds, and a registration sent again without it brings the usual pace back. Omitted when nil, so an older server reads what it always did.
+
 ## 0.108.0
 
 ### Added
