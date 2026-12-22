@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.107.0
+
+### Added
+- `AgentSession.ranUltracode`: whether the chat's latest turn the person asked for ran at ultracode, read from tailscode-server 1.83.0's `ultracode` on a listing or a session. Ultracode goes out as the hottest level with the word in the prompt, so `reasoningEffort` alone reads `max` for it. Nil where the server does not say.
+
 ## 0.106.1
 
 ### Fixed
