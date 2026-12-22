@@ -822,6 +822,8 @@ struct BRSummary: Decodable {
     /// Each on its own, so one this client cannot read is left out rather than the row.
     let pullRequests: [BRLenient<PullRequest>]?
     let askedBy: BRLenient<PeerAskedBy>?
+    /// The latest turn ran at ultracode, from a bridge that says so (1.83.0).
+    let ultracode: Bool?
 
     func session(agentType: AgentType) -> AgentSession {
         let named = BridgeModelName.split(model)
@@ -840,7 +842,7 @@ struct BRSummary: Decodable {
             lastWords: (lastWords?.isEmpty ?? true) ? nil : lastWords, turnOpen: turnOpen,
             expertID: (expert?.isEmpty ?? true) ? nil : expert, isImported: imported,
             pullRequests: pullRequests.map { $0.compactMap(\.value) }.flatMap { $0.isEmpty ? nil : $0 },
-            askedBy: askedBy?.value)
+            askedBy: askedBy?.value, ranUltracode: ultracode)
     }
 }
 
@@ -912,6 +914,7 @@ struct BRSession: Decodable {
     let revert: BRLenient<BRRevert>?
     let canRevert: Bool?
     let askedBy: BRLenient<PeerAskedBy>?
+    let ultracode: Bool?
 
     func session(agentType: AgentType) -> AgentSession {
         let named = BridgeModelName.split(model)
@@ -923,7 +926,7 @@ struct BRSession: Decodable {
             reasoningEffort: (effort?.isEmpty ?? true) ? nil : effort,
             agentID: agent, agentName: agentName, isScheduled: scheduleID == nil ? nil : true,
             expertID: (expertID?.isEmpty ?? true) ? nil : expertID, isImported: imported,
-            askedBy: askedBy?.value)
+            askedBy: askedBy?.value, ranUltracode: ultracode)
     }
 }
 

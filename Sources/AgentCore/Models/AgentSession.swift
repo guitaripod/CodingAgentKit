@@ -66,6 +66,10 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
     /// spends from the plan" and "this session spends from its own key".
     public var modelProviderID: String?
     public var reasoningEffort: String?
+    /// The conversation's latest turn ran at ultracode, by the level asked for or the word in its
+    /// prompt. The level a server records cannot say so, since ultracode runs at the tier beneath it
+    /// with a flag; nil where the server does not say.
+    public var ranUltracode: Bool?
     /// Agents working for this session right now. A session that has handed its
     /// turn to subagents is live while its own transcript stays silent, so this
     /// is what a list has to describe it with.
@@ -170,7 +174,8 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         expertID: String? = nil,
         isImported: Bool? = nil,
         pullRequests: [PullRequest]? = nil,
-        askedBy: PeerAskedBy? = nil
+        askedBy: PeerAskedBy? = nil,
+        ranUltracode: Bool? = nil
     ) {
         self.id = id
         self.agentType = agentType
@@ -201,6 +206,7 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         self.isImported = isImported
         self.pullRequests = pullRequests
         self.askedBy = askedBy
+        self.ranUltracode = ranUltracode
     }
 
     /// Whether the server reports this person's marks at all. A listing that says `false` for a

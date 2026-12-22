@@ -42,6 +42,22 @@ import Testing
         #expect(sessions[1].isImported == nil)
     }
 
+    @Test func aChatWhoseLatestTurnRanAtUltracodeSaysSoBesideItsLevel() async throws {
+        let host = "ultracodesessions.test"
+        DetailBridge.shared.publish(#"{"agents":1}"#, at: host + "/status")
+        DetailBridge.shared.publish(
+            #"[{"id":"U1","title":"Fan out","model":"opus","effort":"max","ultracode":true},"#
+                + #"{"id":"P1","title":"Plain","model":"opus","effort":"max"}]"#,
+            at: host + "/sessions")
+        let backend = Self.backend(host: host)
+
+        _ = try await backend.health()
+        let sessions = try await backend.listSessions()
+
+        #expect(sessions.map(\.ranUltracode) == [true, nil])
+        #expect(sessions.map(\.reasoningEffort) == ["max", "max"])
+    }
+
     @Test func anOlderBridgeListsOnlyItsOwn() async throws {
         let host = "noagentsessions.test"
         DetailBridge.shared.publish(#"{"agents":1}"#, at: host + "/status")
