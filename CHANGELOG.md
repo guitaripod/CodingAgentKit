@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.106.1
+
+### Fixed
+- `MockBackend.setLiveEffort` reads a turn its own scripted send is streaming as under way, so the demo world takes a level picked mid-turn at its next step instead of saying it waits for the next message.
+
 ## 0.106.0
 
 ### Added
