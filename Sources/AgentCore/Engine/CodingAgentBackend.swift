@@ -115,6 +115,9 @@ public struct BackendCapabilities: Sendable, Hashable {
     /// The server takes @-mentioned models in a send and runs them as peers of the conversation's
     /// model (``PeerHostingBackend``, ``SendPrompt/peers``).
     public var supportsPeers: Bool
+    /// Whether a level can be sent without a message and reach a turn under way at its next step
+    /// (``CodingAgentBackend/setLiveEffort(sessionID:effort:)``).
+    public var supportsLiveEffort: Bool
 
     public init(
         supportsFileBrowsing: Bool,
@@ -156,7 +159,8 @@ public struct BackendCapabilities: Sendable, Hashable {
         supportsQueueEdit: Bool = false,
         supportsQueueEffortEdit: Bool = false,
         supportsTerminals: Bool = false,
-        supportsPeers: Bool = false
+        supportsPeers: Bool = false,
+        supportsLiveEffort: Bool = false
     ) {
         self.supportsFileBrowsing = supportsFileBrowsing
         self.supportsDiffs = supportsDiffs
@@ -198,6 +202,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         self.supportsQueueEffortEdit = supportsQueueEffortEdit
         self.supportsTerminals = supportsTerminals
         self.supportsPeers = supportsPeers
+        self.supportsLiveEffort = supportsLiveEffort
     }
 }
 
@@ -1295,6 +1300,11 @@ public protocol CodingAgentBackend: Sendable {
     /// Lifts the pause a Stop left on the queue and starts its head if the conversation is idle.
     /// Throws ``AgentError/unsupported(_:)`` by default.
     func resumeQueue(sessionID: String) async throws -> QueueSnapshot
+    /// Changes the level the conversation thinks at without a message: a turn under way takes it
+    /// in at its next step, and the next turn otherwise. The conversation's recorded level stays
+    /// what its last message set. Throws ``AgentError/unsupported(_:)`` by default; check
+    /// ``BackendCapabilities/supportsLiveEffort``.
+    func setLiveEffort(sessionID: String, effort: String) async throws -> LiveEffort
     /// A self-contained, side-effect-free request that answers only once this session's turn ends
     /// or needs the person — safe to hand to a background `URLSession` this process does not
     /// itself drive. `nil` when ``turnWaitSupport()`` is not ``TurnWaitSupport/supported``.
@@ -1340,6 +1350,10 @@ extension CodingAgentBackend {
 
     public func cancelQueued(sessionID: String, id: String) async throws -> QueueSnapshot {
         throw AgentError.unsupported("queue")
+    }
+
+    public func setLiveEffort(sessionID: String, effort: String) async throws -> LiveEffort {
+        throw AgentError.unsupported("effort")
     }
 
     public func resumeQueue(sessionID: String) async throws -> QueueSnapshot {

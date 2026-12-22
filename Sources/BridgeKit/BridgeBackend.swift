@@ -24,6 +24,7 @@ public struct BridgeBackend: CodingAgentBackend {
         value.transcriptCarriesSidecar = detailSupport.isSupported
         value.supportsPeers = peerSupport.isSupported
         value.transcriptReadsDifferences = tailSupport.isSupported
+        value.supportsLiveEffort = effortSupport.isSupported
         return value
     }
 
@@ -97,6 +98,8 @@ public struct BridgeBackend: CodingAgentBackend {
     /// Whether this bridge answers part of a session read (`tail`): the end of it, and what
     /// changed since the copy a client holds.
     let tailSupport: BridgeQueueSupport
+    /// Whether this bridge takes a level without a message (`POST /sessions/:id/effort`).
+    let effortSupport: BridgeQueueSupport
     let machineFacts: BridgeMachineFacts
     private let stream: BridgeStream
     private let transcripts: BridgeTranscripts
@@ -120,6 +123,8 @@ public struct BridgeBackend: CodingAgentBackend {
             config: config, agentType: agentType, fact: "detail")
         self.peerSupport = BridgeQueueRegistry.support(config: config, agentType: agentType, fact: "peers")
         self.tailSupport = BridgeQueueRegistry.support(config: config, agentType: agentType, fact: "tail")
+        self.effortSupport = BridgeQueueRegistry.support(
+            config: config, agentType: agentType, fact: "effort")
         self.machineFacts = BridgeMachineRegistry.facts(config: config, agentType: agentType)
     }
 
@@ -137,6 +142,7 @@ public struct BridgeBackend: CodingAgentBackend {
         detailSupport.record((status.detail ?? 0) >= 1)
         peerSupport.record((status.peers ?? 0) >= 1)
         tailSupport.record((status.tail ?? 0) >= 1)
+        effortSupport.record((status.effort ?? 0) >= 1)
         machineFacts.record(
             schedules: (status.schedules ?? 0) >= 1, agents: (status.agents ?? 0) >= 1,
             experts: (status.experts ?? 0) >= 1, terminals: (status.terminals ?? 0) >= 1,
@@ -1721,6 +1727,8 @@ struct BRStatus: Decodable {
     let peers: Int?
     /// The version of the partial session reads, absent on a bridge before 1.81.
     let tail: Int?
+    /// The version of a level sent without a message, absent on a bridge before 1.82.
+    let effort: Int?
     /// How many phones and iPads registered for pushes in the last 30 days, absent on a bridge
     /// before 1.76.
     let phones: Int?

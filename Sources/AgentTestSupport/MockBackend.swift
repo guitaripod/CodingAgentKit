@@ -100,6 +100,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         var waitCallCounts: [String: Int] = [:]
         var transcriptOnly: [String: [ChatMessage]] = [:]
         var transcriptStatus: BackendStatus?
+        var liveEfforts: [String: [String]] = [:]
         var runningCompaction: CompactionActivity?
         var transcriptDelay: Duration = .zero
         var transcriptFailures = 0
@@ -235,7 +236,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
                 supportsSchedules: schedules != nil, supportsMachineAgents: machineAgents != nil,
                 supportsExperts: experts != nil, supportsServerQueue: serverQueue,
                 supportsQueueEdit: serverQueue, supportsQueueEffortEdit: serverQueue,
-                supportsTerminals: terminals != nil, supportsPeers: peers)
+                supportsTerminals: terminals != nil, supportsPeers: peers, supportsLiveEffort: true)
         mutable.withLock {
             $0.desks = deskPresence
             $0.chapters = chapters
@@ -552,6 +553,21 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         guard let outcome else { return }
         yield(outcome.committed, to: outcome.targets)
         stream(outcome.turn, to: sessionID)
+    }
+
+    /// Takes a level the way the bridge does: a turn under way at its next step, the next turn
+    /// otherwise, each level kept for a test to read.
+    public func setLiveEffort(sessionID: String, effort: String) async throws -> LiveEffort {
+        guard capabilities.supportsLiveEffort else { throw AgentError.unsupported("effort") }
+        return mutable.withLock { state -> LiveEffort in
+            state.liveEfforts[sessionID, default: []].append(effort)
+            return state.transcriptStatus == .running ? .nextStep : .nextTurn
+        }
+    }
+
+    /// Every level sent to a conversation without a message, in order.
+    public func liveEfforts(in sessionID: String) -> [String] {
+        mutable.withLock { $0.liveEfforts[sessionID] ?? [] }
     }
 
     public func abort(sessionID: String) async throws {

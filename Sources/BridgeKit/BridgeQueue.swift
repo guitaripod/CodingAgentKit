@@ -143,6 +143,7 @@ extension BridgeBackend {
         detailSupport.record((status?.detail ?? 0) >= 1)
         peerSupport.record((status?.peers ?? 0) >= 1)
         tailSupport.record((status?.tail ?? 0) >= 1)
+        effortSupport.record((status?.effort ?? 0) >= 1)
     }
 
     private func requireQueue() async throws {
