@@ -56,3 +56,21 @@ import Testing
         #expect(receipt.delivers == true)
     }
 }
+
+@Suite struct MockBackendLiveEffortTests {
+    @Test func aScriptedTurnUnderWayTakesALevelAtItsNextStep() async throws {
+        let backend = MockBackend(
+            replyTurns: [[MockScriptStep(.status(.running), delay: .milliseconds(300))]], interactive: true)
+        #expect(try await backend.setLiveEffort(sessionID: "s", effort: "low") == .nextTurn)
+        var statuses = backend.events(for: "s").compactMap { event -> BackendStatus? in
+            if case .status(let status) = event { return status }
+            return nil
+        }.makeAsyncIterator()
+        try await backend.send(SendPrompt(text: "go"), to: "s")
+        #expect(try await statuses.next() == .running)
+        #expect(try await backend.setLiveEffort(sessionID: "s", effort: "high") == .nextStep)
+        while let status = try await statuses.next(), status != .idle {}
+        #expect(try await backend.setLiveEffort(sessionID: "s", effort: "max") == .nextTurn)
+        #expect(backend.liveEfforts(in: "s") == ["low", "high", "max"])
+    }
+}

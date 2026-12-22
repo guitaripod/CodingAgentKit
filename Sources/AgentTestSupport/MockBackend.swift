@@ -101,6 +101,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         var transcriptOnly: [String: [ChatMessage]] = [:]
         var transcriptStatus: BackendStatus?
         var liveEfforts: [String: [String]] = [:]
+        var streamedStatus: [String: BackendStatus] = [:]
         var runningCompaction: CompactionActivity?
         var transcriptDelay: Duration = .zero
         var transcriptFailures = 0
@@ -555,13 +556,15 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         stream(outcome.turn, to: sessionID)
     }
 
-    /// Takes a level the way the bridge does: a turn under way at its next step, the next turn
-    /// otherwise, each level kept for a test to read.
+    /// Takes a level the way the bridge does: a turn under way (one a test set running, or one a
+    /// scripted send is streaming) at its next step, the next turn otherwise, each level kept for a
+    /// test to read.
     public func setLiveEffort(sessionID: String, effort: String) async throws -> LiveEffort {
         guard capabilities.supportsLiveEffort else { throw AgentError.unsupported("effort") }
         return mutable.withLock { state -> LiveEffort in
             state.liveEfforts[sessionID, default: []].append(effort)
-            return state.transcriptStatus == .running ? .nextStep : .nextTurn
+            let running = state.transcriptStatus == .running || state.streamedStatus[sessionID] == .running
+            return running ? .nextStep : .nextTurn
         }
     }
 
@@ -1186,6 +1189,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
                 try? await Task.sleep(for: step.delay)
                 let targets = self.mutable.withLock { state in
                     state.appendedEvents[sessionID, default: []].append(step)
+                    if case .status(let status) = step.event { state.streamedStatus[sessionID] = status }
                     return Array((state.continuations[sessionID] ?? [:]).values)
                 }
                 for continuation in targets { continuation.yield(step.event) }
