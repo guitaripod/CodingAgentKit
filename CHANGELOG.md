@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.106.0
+
+### Added
+- **A level reaches the turn under way.** `CodingAgentBackend.setLiveEffort(sessionID:effort:)` changes the level a conversation thinks at without a message and answers `LiveEffort`: `.nextStep` when a turn under way takes it in at its next step, `.nextTurn` when none is running. A bridge that says `effort` on `/status` (tailscode-server 1.82.0) takes it; any other backend throws `AgentError.unsupported`. The conversation's recorded level stays what its last message set.
+- `BackendCapabilities.supportsLiveEffort`, and `MockBackend.liveEfforts(in:)` for what a test or the demo sent.
+
 ## 0.105.0
 
 ### Added
