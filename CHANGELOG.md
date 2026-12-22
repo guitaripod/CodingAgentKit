@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.108.0
+
+### Added
+- `ToolCall.launchedAt`: when a call that handed its work to the background was made, read from tailscode-server 1.84.0. A message holds the calls of a whole stretch of a turn and is dated by its first word, so a workflow timed from its message read minutes longer than it ran. Nil where the server does not say.
+- `ToolCallSummary.savedScriptName(_:)`: the workflow's name in the file its script was saved as, and a workflow launched from such a file is titled by it instead of by nothing.
+
 ## 0.107.0
 
 ### Added
