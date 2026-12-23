@@ -1972,7 +1972,9 @@ public actor AgentConversation {
                 toInstall == reducer.snapshot || (read.messages != nil && toInstall == preRefresh)
             if !nothingNew {
                 installReducer(
-                    MessageReducer(agentType: backend.agentType, messages: toInstall))
+                    MessageReducer(
+                        agentType: backend.agentType,
+                        messages: toInstall.keepingStorage(of: reducer.snapshot)))
             }
             let folded = restoreMessagesTheStreamIsWriting(from: preRefresh)
             loadedTranscript = true
