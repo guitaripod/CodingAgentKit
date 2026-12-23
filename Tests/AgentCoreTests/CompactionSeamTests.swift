@@ -46,7 +46,7 @@ private func seam(_ id: String, at offset: TimeInterval) -> ChatMessage {
         await conversation.useRefreshGate(RefreshGate(limit: 2))
         let observer = Task { for await _ in await conversation.states() {} }
 
-        func becomes(_ predicate: @Sendable (ConversationState) -> Bool, within polls: Int = 150)
+        func becomes(_ predicate: @Sendable (ConversationState) -> Bool, within polls: Int = 3_000)
             async -> Bool
         {
             for _ in 0..<polls {

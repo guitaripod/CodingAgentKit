@@ -54,7 +54,7 @@ private struct Watched {
     }
 
     func becomes(_ predicate: @Sendable (ConversationState) -> Bool) async -> Bool {
-        for _ in 0..<150 {
+        for _ in 0..<1_500 {
             if predicate(await conversation.state) { return true }
             try? await Task.sleep(for: .milliseconds(20))
         }
@@ -151,12 +151,13 @@ private struct Watched {
             script: [
                 MockScriptStep(.status(.running)),
                 MockScriptStep(.compaction(CompactionActivity(startedAt: Date()))),
-                MockScriptStep(.status(.idle), delay: .milliseconds(200)),
             ],
+            interactive: true,
             capabilities: capabilities(asTurn: true))
         let watched = Watched(backend)
 
-        #expect(await watched.becomes { $0.activeCompaction != nil })
+        #expect(await watched.becomes { $0.activeCompaction != nil && $0.status == .running })
+        backend.say(.status(.idle), in: "mock")
         #expect(await watched.becomes { $0.activeCompaction == nil && $0.status == .idle },
             "a turn that closed left its compaction running for good")
         watched.observer.cancel()

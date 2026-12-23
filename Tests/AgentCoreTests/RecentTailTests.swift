@@ -34,7 +34,7 @@ private struct Watched {
     }
 
     func becomes(
-        within polls: Int = 150, _ predicate: @Sendable (ConversationState) -> Bool
+        within polls: Int = 3_000, _ predicate: @Sendable (ConversationState) -> Bool
     ) async -> Bool {
         for _ in 0..<polls {
             if predicate(await conversation.state) { return true }
@@ -54,11 +54,11 @@ private struct Watched {
 
         backend.serveInTranscriptOnly(message("u3", "while away", at: 10), for: "mock")
         backend.serveInTranscriptOnly(message("a3", "the latest result", at: 11), for: "mock")
-        backend.delayTranscript(by: .milliseconds(700))
+        backend.delayTranscript(by: .seconds(60))
         await watched.conversation.reconnect()
 
         #expect(
-            await watched.becomes(within: 30) { $0.messages.map(\.id) == ["u1", "a1", "u2", "a2", "u3", "a3"] },
+            await watched.becomes(within: 1_500) { $0.messages.map(\.id) == ["u1", "a1", "u2", "a2", "u3", "a3"] },
             "the latest result waited for the whole transcript")
         #expect(backend.recentTranscriptReads >= 1)
         watched.observer.cancel()
@@ -71,12 +71,12 @@ private struct Watched {
         #expect(await watched.becomes { $0.messages.count == 2 })
 
         backend.serveInTranscriptOnly(message("a2", "the latest result", at: 11), for: "mock")
-        backend.delayTranscript(by: .milliseconds(300))
+        backend.delayTranscript(by: .milliseconds(1_500))
         await watched.conversation.reconnect()
 
         try? await Task.sleep(for: .milliseconds(150))
         #expect(await watched.conversation.state.messages.count == 2)
-        #expect(await watched.becomes(within: 400) { $0.messages.count == 3 })
+        #expect(await watched.becomes { $0.messages.count == 3 })
         #expect(backend.recentTranscriptReads == 0)
         watched.observer.cancel()
     }
@@ -92,13 +92,13 @@ private struct Watched {
             backend.serveInTranscriptOnly(
                 message("n\(index)", "new \(index)", at: Double(10 + index)), for: "mock")
         }
-        backend.delayTranscript(by: .milliseconds(300))
+        backend.delayTranscript(by: .milliseconds(1_500))
         await watched.conversation.reconnect()
 
         #expect(
-            await watched.becomes(within: 20) { $0.messages.count == 30 },
+            await watched.becomes { $0.messages.count == 30 },
             "the newest were still waiting on a conversation that had moved further than a tail reaches")
-        #expect(await watched.becomes(within: 400) { $0.messages.count == 42 })
+        #expect(await watched.becomes { $0.messages.count == 42 })
         watched.observer.cancel()
     }
 
@@ -113,7 +113,7 @@ private struct Watched {
         backend.delayTranscript(by: .milliseconds(300))
         await watched.conversation.reconnect()
 
-        #expect(await watched.becomes(within: 400) { $0.messages.map(\.id) == ["u1", "a1", "a2"] })
+        #expect(await watched.becomes { $0.messages.map(\.id) == ["u1", "a1", "a2"] })
         try? await Task.sleep(for: .milliseconds(400))
         #expect(await watched.conversation.state.messages.map(\.id) == ["u1", "a1", "a2"])
         watched.observer.cancel()

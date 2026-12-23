@@ -42,7 +42,7 @@ private struct Watched {
     }
 
     func becomes(
-        within polls: Int = 150, _ predicate: @Sendable (ConversationState) -> Bool
+        within polls: Int = 3_000, _ predicate: @Sendable (ConversationState) -> Bool
     ) async -> Bool {
         for _ in 0..<polls {
             if predicate(await conversation.state) { return true }
@@ -55,7 +55,7 @@ private struct Watched {
 /// Waits for something the server was asked for: the reads a chat makes are not the state it
 /// shows, and the tail it paints at once is on screen before any read has gone out at all.
 private func waitUntil(
-    within polls: Int = 300, _ predicate: @Sendable () async -> Bool
+    within polls: Int = 3_000, _ predicate: @Sendable () async -> Bool
 ) async -> Bool {
     for _ in 0..<polls {
         if await predicate() { return true }
@@ -147,7 +147,7 @@ private func waitUntil(
         backend.serveInTranscriptOnly(message("a1", "finished writing", at: 1), for: "mock")
         try? await watched.conversation.refresh()
 
-        #expect(await watched.becomes(within: 100) { $0.messages.last?.text == "finished writing" })
+        #expect(await watched.becomes { $0.messages.last?.text == "finished writing" })
         #expect(backend.suffixReadCount >= 1, "the turn was not read from the record before it")
         #expect(
             backend.transcriptReadCount == 1,
@@ -171,7 +171,7 @@ private func waitUntil(
         backend.serveInTranscriptOnly(message("a1", "written", at: 1), for: "mock")
         try? await watched.conversation.refresh()
 
-        #expect(await watched.becomes(within: 100) { $0.messages.last?.text == "written" })
+        #expect(await watched.becomes { $0.messages.last?.text == "written" })
         #expect(backend.transcriptReadCount == 2, "the whole conversation was not read")
         watched.observer.cancel()
     }

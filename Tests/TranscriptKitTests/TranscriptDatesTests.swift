@@ -7,6 +7,8 @@ import Testing
 /// file whenever a process leaves a session — reaped after half an hour, or stopped by a restart —
 /// and a list that read the file's date moved each of those chats up to the moment it was written.
 @Suite struct TranscriptDatesTests {
+    private let scratch = ScratchFolder()
+
     private let said = Date(timeIntervalSince1970: 1_790_000_000)
 
     private func iso(_ date: Date) -> String {
@@ -16,7 +18,7 @@ import Testing
     }
 
     private func transcript(_ lines: [String], modified: Date) throws -> (root: URL, id: String, path: String) {
-        let root = URL(fileURLWithPath: NSTemporaryDirectory())
+        let root = scratch.url
             .appendingPathComponent("dates-\(UUID().uuidString)")
         let project = root.appendingPathComponent("-home-dates")
         try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)

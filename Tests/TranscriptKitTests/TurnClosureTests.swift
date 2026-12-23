@@ -9,8 +9,10 @@ import Testing
 /// nothing, and a subagent's turn is not this one's.
 @Suite("When a turn is over")
 struct TurnClosureTests {
+    private let scratch = ScratchFolder()
+
     private func write(_ lines: [String]) throws -> String {
-        let file = URL(fileURLWithPath: NSTemporaryDirectory())
+        let file = scratch.url
             .appendingPathComponent("closure-\(UUID().uuidString).jsonl")
         try lines.joined(separator: "\n").appending("\n").write(
             to: file, atomically: true, encoding: .utf8)

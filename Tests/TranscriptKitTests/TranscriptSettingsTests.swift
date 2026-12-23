@@ -7,8 +7,10 @@ import Testing
 /// sending its own — and only the transcript records it. These pin the rule that the *last*
 /// answer is the authority, so a badge never keeps advertising what a session was started with.
 @Suite struct TranscriptSettingsTests {
+    private let scratch = ScratchFolder()
+
     private func write(_ lines: [String]) throws -> String {
-        let file = URL(fileURLWithPath: NSTemporaryDirectory())
+        let file = scratch.url
             .appendingPathComponent("settings-\(UUID().uuidString).jsonl")
         try lines.joined(separator: "\n").appending("\n").write(
             to: file, atomically: true, encoding: .utf8)

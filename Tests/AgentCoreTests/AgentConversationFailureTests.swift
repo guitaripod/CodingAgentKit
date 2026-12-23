@@ -138,7 +138,7 @@ private func firstState(
             if state.connection == .offline { break }
         }
 
-        let settled = await firstState(within: .seconds(5)) {
+        let settled = await firstState(within: .seconds(60)) {
             for await state in await conversation.states() {
                 if state.status == .idle, state.messages.first?.text == "hi" { return state }
             }
@@ -323,7 +323,7 @@ private func firstState(
             backend: backend, sessionID: "mock", policy: recoveryPolicy)
 
         let sender = Task {
-            for _ in 0..<200 {
+            for _ in 0..<6_000 {
                 if await conversation.state.hasLoadedTranscript { break }
                 try? await Task.sleep(for: .milliseconds(5))
             }
@@ -332,7 +332,7 @@ private func firstState(
         }
         defer { sender.cancel() }
 
-        let recovered = await firstState(within: .seconds(3)) {
+        let recovered = await firstState(within: .seconds(60)) {
             for await state in await conversation.states() {
                 if state.messages.contains(where: { $0.text == "recovered" }) {
                     return state

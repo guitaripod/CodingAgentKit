@@ -6,8 +6,10 @@ import Testing
 /// A chat that stopped at a question is waiting on a person, and a list is where they find out. These
 /// pin which transcripts ask something and which only once did.
 @Suite struct OpenQuestionTests {
+    private let scratch = ScratchFolder()
+
     private func write(_ lines: [String], in folder: String? = nil) throws -> String {
-        let root = URL(fileURLWithPath: folder ?? NSTemporaryDirectory())
+        let root = folder.map { URL(fileURLWithPath: $0) } ?? scratch.url
         let file = root.appendingPathComponent("\(UUID().uuidString.lowercased()).jsonl")
         try lines.joined(separator: "\n").appending("\n").write(to: file, atomically: true, encoding: .utf8)
         return file.path

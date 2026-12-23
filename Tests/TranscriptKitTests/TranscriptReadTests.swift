@@ -5,13 +5,14 @@ import Testing
 
 /// A transcript written line by line the way the CLI writes one.
 private struct Transcript {
+    private let scratch = ScratchFolder()
     let root: URL
     let id = UUID().uuidString.lowercased()
     let path: String
     private var clock = Date(timeIntervalSince1970: 1_790_000_000)
 
     init() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("reads-\(UUID().uuidString)")
+        root = scratch.url
         let project = root.appendingPathComponent("-home-reads")
         try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
         path = project.appendingPathComponent("\(id).jsonl").path

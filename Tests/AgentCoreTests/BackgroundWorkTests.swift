@@ -91,7 +91,7 @@ private final class CarryingServer: CodingAgentBackend, @unchecked Sendable {
 }
 
 private func waitUntil(
-    _ timeout: Duration = .seconds(5), _ condition: @Sendable () async -> Bool
+    _ timeout: Duration = .seconds(60), _ condition: @Sendable () async -> Bool
 ) async {
     let deadline = ContinuousClock.now + timeout
     while ContinuousClock.now < deadline {

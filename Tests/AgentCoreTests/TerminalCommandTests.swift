@@ -93,7 +93,7 @@ struct TerminalCommandTests {
     @Test func aRunThatNeverSaysTimesOutWithItsLastLinesAndClosesTheTerminal() async throws {
         let backend = server(["slow": "still working\nand working"])
         do {
-            _ = try await TerminalCommand.run("slow", through: backend, timeout: .milliseconds(300)) {
+            _ = try await TerminalCommand.run("slow", through: backend, timeout: .seconds(3)) {
                 (_: String) -> String? in nil
             }
             Issue.record("a run that never said is not a run that finished")

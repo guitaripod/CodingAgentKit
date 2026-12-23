@@ -184,15 +184,15 @@ import Testing
         #expect(hall.busyCount() == 0)
         seat.send(Data("sleep 30\n".utf8))
         var job: String?
-        for _ in 0..<50 {
+        for _ in 0..<300 {
             job = seat.info().job
-            if job != nil { break }
+            if job == "sleep" { break }
             try await Task.sleep(for: .milliseconds(100))
         }
         #expect(job == "sleep")
         #expect(hall.busyCount() == 1)
         seat.send(Data([0x03]))
-        for _ in 0..<50 where seat.info().job != nil {
+        for _ in 0..<300 where seat.info().job != nil {
             try await Task.sleep(for: .milliseconds(100))
         }
         #expect(seat.info().job == nil)

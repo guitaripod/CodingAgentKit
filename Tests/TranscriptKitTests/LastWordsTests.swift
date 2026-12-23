@@ -6,8 +6,10 @@ import Testing
 /// A row nobody has read quotes the answer that closed its last turn. These pin which words are
 /// the quote, which turns have none, and which rows are allowed to carry one.
 @Suite struct LastWordsTests {
+    private let scratch = ScratchFolder()
+
     private func write(_ lines: [String]) throws -> String {
-        let file = URL(fileURLWithPath: NSTemporaryDirectory())
+        let file = scratch.url
             .appendingPathComponent("words-\(UUID().uuidString).jsonl")
         try lines.joined(separator: "\n").appending("\n").write(
             to: file, atomically: true, encoding: .utf8)

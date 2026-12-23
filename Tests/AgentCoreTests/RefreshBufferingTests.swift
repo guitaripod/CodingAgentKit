@@ -123,7 +123,7 @@ private final class ScriptedServer: CodingAgentBackend, @unchecked Sendable {
 }
 
 private func waitUntil(
-    _ timeout: Duration = .seconds(5), _ condition: @Sendable () async -> Bool
+    _ timeout: Duration = .seconds(60), _ condition: @Sendable () async -> Bool
 ) async {
     let deadline = ContinuousClock.now + timeout
     while ContinuousClock.now < deadline {
@@ -155,7 +155,7 @@ private func drive(refetchingMidTurn: Bool, againstAMirroringServer mirroring: B
         let refresh = Task { try? await conversation.refresh() }
         await waitUntil { server.fetchCount > fetchesBefore }
         for event in script.dropFirst(freezeIndex) { server.emit(event) }
-        try? await Task.sleep(for: .milliseconds(100))
+        try? await Task.sleep(for: .seconds(2))
         server.release()
         await refresh.value
     } else {
@@ -217,7 +217,7 @@ private func drive(refetchingMidTurn: Bool, againstAMirroringServer mirroring: B
         let states = await conversation.states()
         await waitUntil { server.isSubscribed && server.fetchCount > 0 }
         for event in script.dropFirst(freezeIndex) { server.emit(event) }
-        try? await Task.sleep(for: .milliseconds(50))
+        try? await Task.sleep(for: .seconds(2))
         server.release()
 
         await waitUntil { await conversation.state.status == .idle }

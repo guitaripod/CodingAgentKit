@@ -31,7 +31,7 @@ private struct Watched {
     }
 
     func becomes(
-        within polls: Int = 150, _ predicate: @Sendable (ConversationState) -> Bool
+        within polls: Int = 3_000, _ predicate: @Sendable (ConversationState) -> Bool
     ) async -> Bool {
         for _ in 0..<polls {
             if predicate(await conversation.state) { return true }
@@ -65,7 +65,7 @@ private struct Watched {
         try? await watched.conversation.refresh()
 
         #expect(
-            await watched.becomes(within: 100) { $0.messages.map(\.id) == ["u1", "a1", "u2", "a2"] })
+            await watched.becomes { $0.messages.map(\.id) == ["u1", "a1", "u2", "a2"] })
         #expect(backend.suffixReadCount == 1, "the chat re-read the whole conversation")
         #expect(backend.transcriptReadCount == 1)
         watched.observer.cancel()
@@ -95,7 +95,7 @@ private struct Watched {
         backend.serveInTranscriptOnly(message("u2", "next", at: 2), for: "mock")
         try? await watched.conversation.refresh()
 
-        #expect(await watched.becomes(within: 100) { $0.messages.count == 3 })
+        #expect(await watched.becomes { $0.messages.count == 3 })
         #expect(backend.suffixReadCount == 0)
         #expect(backend.transcriptReadCount == 2)
         watched.observer.cancel()
@@ -111,7 +111,7 @@ private struct Watched {
         backend.serveInTranscriptOnly(message("u2", "next", at: 2), for: "mock")
         try? await watched.conversation.refresh()
 
-        #expect(await watched.becomes(within: 100) { $0.messages.map(\.id) == ["u1", "u2"] })
+        #expect(await watched.becomes { $0.messages.map(\.id) == ["u1", "u2"] })
         #expect(backend.transcriptReadCount == 2, "a rewritten transcript was answered from its end")
         watched.observer.cancel()
     }
@@ -133,7 +133,7 @@ private struct Watched {
             message("a1", "finished writing", at: 1), for: "mock")
         try? await watched.conversation.refresh()
 
-        #expect(await watched.becomes(within: 100) { $0.messages.last?.text == "finished writing" })
+        #expect(await watched.becomes { $0.messages.last?.text == "finished writing" })
         #expect(backend.suffixReadCount == 1, "the turn was not read from the record before it")
         #expect(backend.transcriptReadCount == 1, "a turn being written re-read the whole conversation")
         watched.observer.cancel()

@@ -7,8 +7,10 @@ import Testing
 /// what it answered — across every conversation on the machine, and it never claims a completeness
 /// it did not deliver.
 @Suite struct TranscriptSearchTests {
+    private let scratch = ScratchFolder()
+
     private func makeRoot() throws -> URL {
-        let root = FileManager.default.temporaryDirectory
+        let root = scratch.url
             .appendingPathComponent("search-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
@@ -68,9 +70,9 @@ import Testing
             project: "a", in: root)
         try write([user("something else entirely")], project: "b", in: root)
 
-        let byQuestion = await TranscriptSearch.run(root: root, query: "squashfs", limit: 10)
+        let byQuestion = await TranscriptSearch.run(root: root, query: "squashfs", limit: 10, budget: 60)
         #expect(byQuestion.hits.count == 1)
-        let byAnswer = await TranscriptSearch.run(root: root, query: "unsquashfs", limit: 10)
+        let byAnswer = await TranscriptSearch.run(root: root, query: "unsquashfs", limit: 10, budget: 60)
         #expect(byAnswer.hits.count == 1)
         #expect(byAnswer.hits.first?.matches.first?.role == .assistant)
     }
@@ -99,9 +101,9 @@ import Testing
                 ],
             ], project: "a", in: root)
 
-        let command = await TranscriptSearch.run(root: root, query: "subvolume snapshot", limit: 10)
+        let command = await TranscriptSearch.run(root: root, query: "subvolume snapshot", limit: 10, budget: 60)
         #expect(command.hits.first?.matches.contains { $0.kind == "Bash" } == true)
-        let output = await TranscriptSearch.run(root: root, query: "Create a snapshot", limit: 10)
+        let output = await TranscriptSearch.run(root: root, query: "Create a snapshot", limit: 10, budget: 60)
         #expect(output.hits.first?.matches.contains { $0.kind == "result" } == true)
     }
 
@@ -111,7 +113,7 @@ import Testing
         try write(
             [assistant([["type": "thinking", "thinking": "the mtime ordering is the tricky part"]])],
             project: "a", in: root)
-        let found = await TranscriptSearch.run(root: root, query: "mtime ordering", limit: 10)
+        let found = await TranscriptSearch.run(root: root, query: "mtime ordering", limit: 10, budget: 60)
         #expect(found.hits.first?.matches.first?.kind == "reasoning")
     }
 
@@ -120,15 +122,15 @@ import Testing
         let root = try makeRoot()
         try write([user("the cascade renders markdown safely")], project: "a", in: root)
         try write([user("the cascade is a wave")], project: "b", in: root)
-        #expect(await TranscriptSearch.run(root: root, query: "cascade markdown", limit: 10).hits.count == 1)
-        #expect(await TranscriptSearch.run(root: root, query: "cascade", limit: 10).hits.count == 2)
+        #expect(await TranscriptSearch.run(root: root, query: "cascade markdown", limit: 10, budget: 60).hits.count == 1)
+        #expect(await TranscriptSearch.run(root: root, query: "cascade", limit: 10, budget: 60).hits.count == 2)
     }
 
     @Test("Case is not a thing anyone remembers about a phrase they read")
     func caseInsensitive() async throws {
         let root = try makeRoot()
         try write([user("The Taptic Engine is absent here")], project: "a", in: root)
-        #expect(await TranscriptSearch.run(root: root, query: "taptic ENGINE", limit: 10).hits.count == 1)
+        #expect(await TranscriptSearch.run(root: root, query: "taptic ENGINE", limit: 10, budget: 60).hits.count == 1)
     }
 
     @Test("A word whose first letter is no ASCII one is found at the start of a sentence and in capitals")
@@ -138,9 +140,9 @@ import Testing
         try write([user("miksi äänitys katkeaa")], project: "b", in: root)
         try write([user("ÄÄNITYS POIS")], project: "c", in: root)
         for query in ["äänitys", "Äänitys", "ÄÄNITYS"] {
-            #expect(await TranscriptSearch.run(root: root, query: query, limit: 10).hits.count == 3)
+            #expect(await TranscriptSearch.run(root: root, query: query, limit: 10, budget: 60).hits.count == 3)
         }
-        let first = await TranscriptSearch.run(root: root, query: "äänitys kesken", limit: 10).hits.first
+        let first = await TranscriptSearch.run(root: root, query: "äänitys kesken", limit: 10, budget: 60).hits.first
         #expect(first?.matches.first?.text == "Äänitys katkeaa kesken")
     }
 
@@ -150,7 +152,7 @@ import Testing
         try write([user("the caf\u{e9} is open")], project: "a", in: root)
         try write([user("wrote Cafe\u{301}.md to disk")], project: "b", in: root)
         for query in ["caf\u{e9}", "cafe\u{301}", "CAF\u{c9}"] {
-            #expect(await TranscriptSearch.run(root: root, query: query, limit: 10).hits.count == 2)
+            #expect(await TranscriptSearch.run(root: root, query: query, limit: 10, budget: 60).hits.count == 2)
         }
     }
 
@@ -160,9 +162,9 @@ import Testing
         try write([user(#"set name to "main" and stop"#)], project: "a", in: root)
         try write([user(#"open C:\Users\sam\notes"#)], project: "b", in: root)
         for query in [#""main""#, #"users\sam"#, "\"", #"\"#] {
-            #expect(await TranscriptSearch.run(root: root, query: query, limit: 10).hits.count == 1, "\(query)")
+            #expect(await TranscriptSearch.run(root: root, query: query, limit: 10, budget: 60).hits.count == 1, "\(query)")
         }
-        #expect(await TranscriptSearch.run(root: root, query: #""stop""#, limit: 10).hits.isEmpty)
+        #expect(await TranscriptSearch.run(root: root, query: #""stop""#, limit: 10, budget: 60).hits.isEmpty)
     }
 
     @Test("A snippet carries enough either side to recognise the match by, and says where it cut")
@@ -171,7 +173,7 @@ import Testing
         let filler = String(repeating: "padding words ", count: 60)
         try write([user(filler + "NEEDLE" + filler)], project: "a", in: root)
         let text = try #require(
-            await TranscriptSearch.run(root: root, query: "needle", limit: 10).hits.first?.matches.first?
+            await TranscriptSearch.run(root: root, query: "needle", limit: 10, budget: 60).hits.first?.matches.first?
                 .text)
         #expect(text.contains("NEEDLE"))
         #expect(text.hasPrefix("…"))
@@ -186,7 +188,7 @@ import Testing
         let filler = String(repeating: "padding words ", count: 60)
         try write([user(filler + accented + " " + filler)], project: "a", in: root)
         try write([user(accented)], project: "b", in: root)
-        let hits = await TranscriptSearch.run(root: root, query: "cafe", limit: 10).hits
+        let hits = await TranscriptSearch.run(root: root, query: "cafe", limit: 10, budget: 60).hits
         #expect(hits.count == 2)
         #expect(hits.allSatisfy { $0.matches.first?.text.contains(accented) == true })
     }
@@ -202,7 +204,7 @@ import Testing
         try FileManager.default.copyItem(at: old, to: new)
         try FileManager.default.setAttributes(
             [.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: old.path)
-        let hits = await TranscriptSearch.run(root: root, query: "beacon", limit: 10).hits
+        let hits = await TranscriptSearch.run(root: root, query: "beacon", limit: 10, budget: 60).hits
         #expect(hits.map(\.total) == [1] && hits.first?.matches.count == 1)
     }
 
@@ -220,7 +222,7 @@ import Testing
         }
         try writeSubagent(
             [assistant([["type": "text", "text": "beacon again"]])], project: "new", session: id, in: root)
-        #expect(await TranscriptSearch.run(root: root, query: "beacon", limit: 10).hits.map(\.total) == [2])
+        #expect(await TranscriptSearch.run(root: root, query: "beacon", limit: 10, budget: 60).hits.map(\.total) == [2])
     }
 
     @Test("A transcript that cannot be opened is said to be unread", .enabled(if: geteuid() != 0))
@@ -228,10 +230,10 @@ import Testing
         let root = try makeRoot()
         let id = try write([user("the word beacon")], project: "a", in: root)
         try write([user("another beacon")], project: "b", in: root)
-        #expect(await TranscriptSearch.run(root: root, query: "beacon", limit: 10).truncated == false)
+        #expect(await TranscriptSearch.run(root: root, query: "beacon", limit: 10, budget: 60).truncated == false)
         try FileManager.default.setAttributes(
             [.posixPermissions: 0], ofItemAtPath: root.appendingPathComponent("a/\(id).jsonl").path)
-        let found = await TranscriptSearch.run(root: root, query: "beacon", limit: 10)
+        let found = await TranscriptSearch.run(root: root, query: "beacon", limit: 10, budget: 60)
         #expect(found.hits.count == 1 && found.truncated)
     }
 
@@ -265,7 +267,7 @@ import Testing
         let root = try makeRoot()
         let lines = (0..<20).map { user("occurrence number \($0) of the word beacon") }
         try write(lines, project: "a", in: root)
-        let hit = try #require(await TranscriptSearch.run(root: root, query: "beacon", limit: 10).hits.first)
+        let hit = try #require(await TranscriptSearch.run(root: root, query: "beacon", limit: 10, budget: 60).hits.first)
         #expect(hit.total == 20)
         #expect(hit.matches.count == TranscriptSearch.matchesPerSession)
     }
@@ -274,19 +276,19 @@ import Testing
     func emptyCases() async throws {
         let root = try makeRoot()
         try write([user("hello")], project: "a", in: root)
-        #expect(await TranscriptSearch.run(root: root, query: "absent", limit: 10).hits.isEmpty)
-        #expect(await TranscriptSearch.run(root: root, query: "   ", limit: 10).hits.isEmpty)
-        #expect(await TranscriptSearch.run(root: root, query: "   ", limit: 10).scanned == 0)
+        #expect(await TranscriptSearch.run(root: root, query: "absent", limit: 10, budget: 60).hits.isEmpty)
+        #expect(await TranscriptSearch.run(root: root, query: "   ", limit: 10, budget: 60).hits.isEmpty)
+        #expect(await TranscriptSearch.run(root: root, query: "   ", limit: 10, budget: 60).scanned == 0)
     }
 
     @Test("A limit is a limit, and reaching it is admitted rather than hidden")
     func limitIsReported() async throws {
         let root = try makeRoot()
         for index in 0..<6 { try write([user("shared word marker \(index)")], project: "p\(index)", in: root) }
-        let capped = await TranscriptSearch.run(root: root, query: "marker", limit: 2)
+        let capped = await TranscriptSearch.run(root: root, query: "marker", limit: 2, budget: 60)
         #expect(capped.hits.count == 2)
         #expect(capped.truncated)
-        #expect(await TranscriptSearch.run(root: root, query: "marker", limit: 20).truncated == false)
+        #expect(await TranscriptSearch.run(root: root, query: "marker", limit: 20, budget: 60).truncated == false)
     }
 
     @Test("What a subagent did is found under the conversation that sent it")
@@ -300,11 +302,11 @@ import Testing
             [assistant([["type": "thinking", "thinking": "checking the rotation window"]])],
             project: "a", session: session, workflow: "wf_1", in: root)
 
-        let found = await TranscriptSearch.run(root: root, query: "rotated", limit: 10)
+        let found = await TranscriptSearch.run(root: root, query: "rotated", limit: 10, budget: 60)
         #expect(found.hits.count == 1)
         #expect(found.hits.first?.sessionID == session)
         #expect(found.hits.first?.title == "audit the login flow")
-        let nested = await TranscriptSearch.run(root: root, query: "rotation window", limit: 10)
+        let nested = await TranscriptSearch.run(root: root, query: "rotation window", limit: 10, budget: 60)
         #expect(nested.hits.first?.sessionID == session)
     }
 
@@ -317,7 +319,7 @@ import Testing
         try writeSubagent([assistant([["type": "text", "text": "beacon again"]])],
             project: "a", session: session, in: root)
 
-        let found = await TranscriptSearch.run(root: root, query: "beacon", limit: 10)
+        let found = await TranscriptSearch.run(root: root, query: "beacon", limit: 10, budget: 60)
         #expect(found.hits.count == 1)
         #expect(found.hits.first?.total == 3)
         #expect(found.hits.first?.matches.count == 3)
@@ -333,7 +335,7 @@ import Testing
             try writeSubagent([errand], project: "p\(index)", session: session, in: root)
         }
         for query in ["beacon", "lantern"] {
-            let hits = await TranscriptSearch.run(root: root, query: query, limit: 10).hits
+            let hits = await TranscriptSearch.run(root: root, query: query, limit: 10, budget: 60).hits
             #expect(hits.count == 8 && hits.allSatisfy { $0.directory == "/home/m/proj" })
             #expect(hits.allSatisfy { $0.title.hasSuffix("for the beacon") })
         }
@@ -344,14 +346,14 @@ import Testing
         let root = try makeRoot()
         try writeSubagent([assistant([["type": "text", "text": "orphan marker here"]])],
             project: "a", session: UUID().uuidString, in: root)
-        #expect(await TranscriptSearch.run(root: root, query: "orphan marker", limit: 10).hits.isEmpty)
+        #expect(await TranscriptSearch.run(root: root, query: "orphan marker", limit: 10, budget: 60).hits.isEmpty)
     }
 
     @Test("A conversation carries where it happened, so a result can name its project")
     func hitsCarryDirectory() async throws {
         let root = try makeRoot()
         try write([user("find me")], project: "a", in: root)
-        #expect(await TranscriptSearch.run(root: root, query: "find me", limit: 5).hits.first?.directory
+        #expect(await TranscriptSearch.run(root: root, query: "find me", limit: 5, budget: 60).hits.first?.directory
             == "/home/m/proj")
     }
 }

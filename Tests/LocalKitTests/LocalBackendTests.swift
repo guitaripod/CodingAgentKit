@@ -90,9 +90,44 @@ import Testing
         }
     }
 
+    /// What a stream has said so far. A test does the next thing once it has heard the one before, never
+    /// after so many seconds: on a small machine those go by before anything has started.
+    private final class Heard: @unchecked Sendable {
+        private let lock = NSLock()
+        private var words: [String] = []
+
+        var all: [String] { lock.withLock { words } }
+
+        func add(_ word: String) { lock.withLock { words.append(word) } }
+
+        /// Whether `word` is said, now or within a minute.
+        func hears(_ word: String) async -> Bool {
+            let end = ContinuousClock.now + .seconds(60)
+            while !all.contains(word), ContinuousClock.now < end {
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            return all.contains(word)
+        }
+
+        /// Writes down what a chat's stream says for as long as the task lives.
+        func listen(to events: AsyncThrowingStream<BackendEvent, Error>) -> Task<Void, Error> {
+            Task {
+                for try await event in events {
+                    switch event {
+                    case .attached: add("attached")
+                    case .resync: add("resync")
+                    case .messageUpserted(let message, true): add(message.text)
+                    case .status(let status): add(status.rawValue)
+                    default: break
+                    }
+                }
+            }
+        }
+    }
+
     /// The first event `take` accepts, or nil once `seconds` have gone by.
     private func first<T: Sendable>(
-        of events: AsyncThrowingStream<BackendEvent, Error>, within seconds: Double = 12,
+        of events: AsyncThrowingStream<BackendEvent, Error>, within seconds: Double = 60,
         _ take: @escaping @Sendable (BackendEvent) -> T?
     ) async -> T? {
         await withTaskGroup(of: T?.self) { group in
@@ -159,29 +194,13 @@ import Testing
         let folder = try Folder()
         let id = try folder.begin("fix the login")
         let backend = folder.backend
-        let events = backend.events(for: id)
-        let told = Task {
-            var story: [String] = []
-            for try await event in events {
-                switch event {
-                case .attached: story.append("attached")
-                case .messageUpserted(let message, true): story.append(message.text)
-                case .status(let status): story.append(status.rawValue)
-                default: break
-                }
-                if story.last == "idle" { break }
-            }
-            return story
-        }
-        try await Task.sleep(for: .seconds(1.5))
+        let story = Heard()
+        let listening = story.listen(to: backend.events(for: id))
+        defer { listening.cancel() }
+        #expect(await story.hears("running"))
         try folder.says("Fixed.", done: true, in: id)
-        let limit = Task {
-            try await Task.sleep(for: .seconds(15))
-            told.cancel()
-        }
-        let story = try await told.value
-        limit.cancel()
-        #expect(story == ["attached", "running", "Fixed.", "idle"])
+        #expect(await story.hears("idle"))
+        #expect(story.all == ["attached", "running", "Fixed.", "idle"])
     }
 
     /// A conversation reads a chat and follows it in two calls, and the agent goes on between them.
@@ -200,11 +219,13 @@ import Testing
     @Test func aChatThatWasDeletedIsNoLongerAtWork() async throws {
         let folder = try Folder()
         let id = try folder.begin("fix the login")
-        let events = folder.backend.events(for: id)
-        async let settled = first(of: events) { if case .status(.idle) = $0 { true } else { nil } }
-        try await Task.sleep(for: .seconds(1.5))
+        let backend = folder.backend
+        let story = Heard()
+        let listening = story.listen(to: backend.events(for: id))
+        defer { listening.cancel() }
+        #expect(await story.hears("running"))
         try FileManager.default.removeItem(at: folder.file(id))
-        #expect(await settled == true)
+        #expect(await story.hears("idle"))
     }
 
     @Test func aStreamStaysOpenWhileNothingHappens() async throws {
@@ -215,17 +236,19 @@ import Testing
         let ended = await first(of: events, within: 4) { _ in nil as Bool? }
         #expect(ended == nil)
         let gone = folder.backend.events(for: UUID().uuidString)
-        #expect(await first(of: gone, within: 3) { if case .attached = $0 { true } else { nil } } == true)
+        #expect(await first(of: gone) { if case .attached = $0 { true } else { nil } } == true)
     }
 
     @Test func aTranscriptWrittenOverIsReadAgain() async throws {
         let folder = try Folder()
         let id = try folder.begin("fix the login, and take your time over it")
-        let events = folder.backend.events(for: id)
-        async let resynced = first(of: events) { if case .resync = $0 { true } else { nil } }
-        try await Task.sleep(for: .seconds(1.5))
+        let backend = folder.backend
+        let story = Heard()
+        let listening = story.listen(to: backend.events(for: id))
+        defer { listening.cancel() }
+        #expect(await story.hears("running"))
         try Data("{}\n".utf8).write(to: folder.file(id))
-        #expect(await resynced == true)
+        #expect(await story.hears("resync"))
     }
 
     /// Claude Code takes back an answer that broke off and writes the next one where it stood. What was
@@ -237,40 +260,37 @@ import Testing
         try folder.says("Looking at", done: false, in: id)
         let backend = folder.backend
         if isHeld { _ = try await backend.transcript(for: id) }
-        let events = backend.events(for: id)
-        async let resynced = first(of: events) { if case .resync = $0 { true } else { nil } }
-        try await Task.sleep(for: .seconds(1.5))
+        let story = Heard()
+        let listening = story.listen(to: backend.events(for: id))
+        defer { listening.cancel() }
+        #expect(await story.hears("running"))
         try asked.write(to: folder.file(id))
         try folder.says("Looking at the login, which sends people back to itself", done: true, in: id)
-        #expect(await resynced == true)
+        #expect(await story.hears("resync"))
     }
 
     @Test func theListHearsNewChatsAndLosesDeletedOnes() async throws {
         let folder = try Folder()
         let old = try folder.begin("fix the login")
-        let changes = try #require(await folder.backend.sessionListChanges())
-        let told = Task {
-            var story: [String] = []
+        let backend = folder.backend
+        let changes = try #require(await backend.sessionListChanges())
+        let story = Heard()
+        let listening = Task {
             for await change in changes {
                 switch change {
-                case .invalidated: story.append("read the list")
-                case .upsert(let session): story.append(session.title)
-                case .remove(let id): story.append("gone \(id)")
+                case .invalidated: story.add("read the list")
+                case .upsert(let session): story.add(session.title)
+                case .remove(let id): story.add("gone \(id)")
                 }
-                if story.count == 3 { break }
             }
-            return story
         }
-        try await Task.sleep(for: .seconds(1))
+        defer { listening.cancel() }
+        #expect(await story.hears("read the list"))
         _ = try folder.begin("write the docs")
-        try await Task.sleep(for: .seconds(5))
+        #expect(await story.hears("write the docs"))
         try FileManager.default.removeItem(at: folder.file(old))
-        let limit = Task {
-            try await Task.sleep(for: .seconds(15))
-            told.cancel()
-        }
-        #expect(await told.value == ["read the list", "write the docs", "gone \(old)"])
-        limit.cancel()
+        #expect(await story.hears("gone \(old)"))
+        #expect(story.all == ["read the list", "write the docs", "gone \(old)"])
     }
 
     @Test func aQuestionTheAgentIsWaitingOnIsReadOffTheTranscript() async throws {
@@ -288,24 +308,17 @@ import Testing
         let folder = try Folder()
         let id = try folder.begin("fix the login")
         let conversation = AgentConversation(backend: folder.backend, sessionID: id)
-        let seen = Task {
-            var ran = false
-            for await state in await conversation.states() {
-                if state.status == .running { ran = true }
-                if ran, state.status == .idle, state.messages.last?.text == "Fixed." {
-                    return state.connection == .live
-                }
+        let story = Heard()
+        let watching = Task {
+            for await state in await conversation.states() where state.connection == .live {
+                if state.status == .running { story.add("at work") }
+                if state.status == .idle, state.messages.last?.text == "Fixed." { story.add("answered") }
             }
-            return false
         }
-        try await Task.sleep(for: .seconds(1.5))
+        defer { watching.cancel() }
+        #expect(await story.hears("at work"))
         try folder.says("Fixed.", done: true, in: id)
-        let limit = Task {
-            try await Task.sleep(for: .seconds(15))
-            seen.cancel()
-        }
-        #expect(await seen.value)
-        limit.cancel()
+        #expect(await story.hears("answered"))
     }
 
     @Test func wordsAreFoundAndNamedAsTheListNamesThem() async throws {

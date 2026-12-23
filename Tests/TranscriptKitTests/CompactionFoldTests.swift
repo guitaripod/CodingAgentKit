@@ -7,6 +7,8 @@ import Testing
 /// answered and never as a message of its own.
 @Suite("Compaction seams read back")
 struct CompactionFoldTests {
+    private let scratch = ScratchFolder()
+
     private func seam(_ message: Message) -> Compaction? {
         guard message.parts.count == 1, case .compaction(let value) = message.parts[0] else {
             return nil
@@ -98,7 +100,7 @@ struct CompactionFoldTests {
 
     @Test("A compacted chat is over once the compaction is")
     func manualCompactCloses() throws {
-        let file = URL(fileURLWithPath: NSTemporaryDirectory())
+        let file = scratch.url
             .appendingPathComponent("seam-\(UUID().uuidString).jsonl")
         try manualCompactTranscript.joined(separator: "\n").appending("\n").write(
             to: file, atomically: true, encoding: .utf8)
@@ -107,7 +109,7 @@ struct CompactionFoldTests {
 
     @Test("A compaction that fired before the answer leaves the prompt waiting")
     func autoCompactBeforeTheAnswerStaysOpen() throws {
-        let file = URL(fileURLWithPath: NSTemporaryDirectory())
+        let file = scratch.url
             .appendingPathComponent("seam-\(UUID().uuidString).jsonl")
         try [
             user("go on", at: "2026-09-16T11:36:00.000Z"),

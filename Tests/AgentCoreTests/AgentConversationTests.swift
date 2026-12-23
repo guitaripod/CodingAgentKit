@@ -202,7 +202,7 @@ private func assistant(_ id: String, _ text: String) -> BackendEvent {
             break
         }
         var landed = false
-        for _ in 0..<100 {
+        for _ in 0..<3_000 {
             if await !cache.stored.isEmpty {
                 landed = true
                 break
@@ -213,53 +213,62 @@ private func assistant(_ id: String, _ text: String) -> BackendEvent {
         _ = conversation
     }
 
+    /// A conversation that has read its transcript and written it down once, so what is written from here on was
+    /// streamed and not read. It is let go of with whoever listens to it.
+    private func opened(
+        _ backend: MockBackend, cache: RecordingCache
+    ) async -> (conversation: AgentConversation, listener: AsyncStream<ConversationState>) {
+        let conversation = AgentConversation(backend: backend, sessionID: "s", policy: fastPolicy, cache: cache)
+        await conversation.useRefreshGate(RefreshGate(limit: 2))
+        let listener = await conversation.states()
+        await comes(conversation) { $0.hasLoadedTranscript && $0.messages.first?.text == "first" }
+        for _ in 0..<3_000 where await cache.stored.isEmpty {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        try? await Task.sleep(for: .milliseconds(400))
+        return (conversation, listener)
+    }
+
+    private func comes(
+        _ conversation: AgentConversation, to wanted: @Sendable (ConversationState) -> Bool
+    ) async {
+        for _ in 0..<3_000 {
+            if wanted(await conversation.state) { return }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
     @Test func aBurstOfStreamingWritesTheTranscriptOnceNotOnceAFewSeconds() async {
         let cache = RecordingCache()
         let backend = MockBackend(
-            agentType: .openCode,
-            script: [
-                MockScriptStep(assistant("a", "first")),
-                MockScriptStep(assistant("a", "first second")),
-                MockScriptStep(assistant("a", "first second third")),
-                MockScriptStep(assistant("a", "first second third fourth")),
-                MockScriptStep(.status(.running)),
-            ])
-        let conversation = AgentConversation(
-            backend: backend, sessionID: "s", policy: fastPolicy, cache: cache)
-        await conversation.useRefreshGate(RefreshGate(limit: 2))
+            agentType: .openCode, script: [MockScriptStep(assistant("a", "first"))], interactive: true)
+        let (conversation, listener) = await opened(backend, cache: cache)
 
-        for await state in await conversation.states()
-        where state.messages.first?.text == "first second third fourth" {
-            break
+        for text in ["first second", "first second third", "first second third fourth"] {
+            backend.say(assistant("a", text), in: "s")
         }
+        await comes(conversation) { $0.messages.first?.text == "first second third fourth" }
+        #expect(await conversation.state.messages.first?.text == "first second third fourth")
         try? await Task.sleep(for: .milliseconds(300))
 
         #expect(
             await cache.stored.count == 1,
             "a transcript growing inside the write floor was rewritten whole more than once")
-        _ = conversation
+        _ = listener
     }
 
     private func writesAfterATurnEnds(transcriptBytes: Int) async -> Int {
         let cache = RecordingCache(reportedBytes: transcriptBytes)
         let backend = MockBackend(
-            agentType: .openCode,
-            script: [
-                MockScriptStep(assistant("a", "first")),
-                MockScriptStep(.status(.running)),
-                MockScriptStep(assistant("a", "first second"), delay: .milliseconds(400)),
-                MockScriptStep(.status(.idle), delay: .milliseconds(100)),
-            ], transcriptPrefix: 0)
-        let conversation = AgentConversation(
-            backend: backend, sessionID: "s", policy: fastPolicy, cache: cache)
-        await conversation.useRefreshGate(RefreshGate(limit: 2))
+            agentType: .openCode, script: [MockScriptStep(assistant("a", "first"))], interactive: true)
+        let (conversation, listener) = await opened(backend, cache: cache)
 
-        for await state in await conversation.states()
-        where state.messages.first?.text == "first second" && state.status == .idle {
-            break
+        for event in [.status(.running), assistant("a", "first second"), .status(.idle)] {
+            backend.say(event, in: "s")
         }
+        await comes(conversation) { $0.messages.first?.text == "first second" && $0.status == .idle }
         try? await Task.sleep(for: .milliseconds(300))
-        _ = conversation
+        _ = listener
         return await cache.stored.count
     }
 

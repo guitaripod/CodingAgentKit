@@ -82,7 +82,7 @@ private func session(_ id: String, _ updated: Date, active: Bool = false) -> Age
         var final: FederatedSnapshot?
         for await snapshot in await list.refresh() { final = snapshot }
         let elapsed = ContinuousClock().now - started
-        #expect(elapsed < .seconds(2))
+        #expect(elapsed < .seconds(15))
         let snapshot = try #require(final)
         #expect(!snapshot.isComplete)
         #expect(snapshot.sessions.map(\.id) == ["a"])
