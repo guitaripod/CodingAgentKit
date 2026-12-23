@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.109.1
+
+### Fixed
+- A transcript the server answers again keeps the messages the conversation already holds in the storage they are held in, and of a message that moved only the parts that moved are new. A reading installed in fresh strings was compared whole, once by each thing a client folds the transcript with and again with every word that arrived: 16 to 60 ms of an iPhone XS's main thread a word in a chat of 39 MB.
+
 ## 0.109.0
 
 ### Added
