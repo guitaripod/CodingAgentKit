@@ -113,6 +113,8 @@ import Testing
         try FileManager.default.createDirectory(
             at: moved.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: chat.file, to: moved)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: -60)], ofItemAtPath: moved.path)
         try chat.answer("Fixed.", at: "2026-12-23T11:00:00.000Z")
         let index = TranscriptIndex(root: chat.root)
         #expect(await index.rows().map(\.lastWords) == ["Fixed."])

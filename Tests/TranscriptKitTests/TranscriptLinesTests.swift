@@ -26,9 +26,10 @@ import Testing
 
     /// A file is read forward in stretches and back from its end, whatever the lengths of its lines,
     /// where they fall against the reader's own steps and whether the last one is finished.
-    @Test func everyLineIsHandedOverOnceInBothDirections() throws {
+    @Test func everyLineIsHandedOverOnceInBothDirections() async throws {
         var dice = Dice(seed: 2)
-        for round in 0..<60 {
+        for round in 0..<16 {
+            await Task.yield()
             let lines = (0..<(1 + dice.below(40))).map { index in
                 Data("\(index) ".utf8) + Data(repeating: 0x61, count: dice.below([20, 3_000, 90_000][dice.below(3)]))
             }

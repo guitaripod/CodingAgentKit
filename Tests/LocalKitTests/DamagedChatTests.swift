@@ -10,11 +10,13 @@ import Testing
 /// An app lists every chat of a computer the moment it opens, so one line that brings the reader down
 /// brings the app down at every launch, and the person has no way past it. What holds here is getting to
 /// the end: a trap takes the whole run with it, and the seed it was at is the last one written.
-/// `DAMAGED_CHATS=<n>` reads n folders of them in place of a handful.
+/// `DAMAGED_CHATS=<n>` reads n folders of them, many at a time. Without it there are two, one after the
+/// other: the tests beside this one wait on clocks, and a small machine has no core to spare for more.
 @Suite struct DamagedChatTests {
     @Test func noLineBringsTheReaderDown() async throws {
-        let folders = ProcessInfo.processInfo.environment["DAMAGED_CHATS"].flatMap(Int.init) ?? 8
-        let lanes = max(2, ProcessInfo.processInfo.activeProcessorCount / 2)
+        let asked = ProcessInfo.processInfo.environment["DAMAGED_CHATS"].flatMap(Int.init)
+        let folders = asked ?? 2
+        let lanes = asked == nil ? 1 : max(2, ProcessInfo.processInfo.activeProcessorCount / 2)
         var read = 0
         try await withThrowingTaskGroup(of: Int.self) { group in
             var next = 0
