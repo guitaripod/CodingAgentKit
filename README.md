@@ -20,13 +20,15 @@ A coding agent on your own machine is worth reaching from every device you own. 
 | `AgentCore` | Transport (URLSession REST + SSE), unified models, `CodingAgentBackend`, `MessageReducer`, `AgentConversation`, protocols (`SecretStore`, `SessionCache`), swift-log facade. No backend specifics, no Apple-only imports. |
 | `BridgeKit` | Client for tailscode-server + event decoder + `BridgeBackend`, over one multiplexed SSE stream: Claude Code's chats and those of the agents the bridge hosts. |
 | `FormerServerKit` | Reads the servers an app used to talk to (`opencode serve`, omp-bridge) for the one thing still asked of them: moving a saved server onto the machine's bridge (`FormerServer`). No chat is run through it. |
+| `LocalKit` | The Claude Code chats a computer keeps on its own disk as a backend that only watches (`LocalBackend`): no server, nothing written. A client links it itself; the umbrella leaves it out. |
+| `TranscriptKit` | The reader of Claude Code's transcripts, on Foundation alone: titles, turns, tools, subagents, workflows, goals and search. tailscode-server reads with it too, so a chat is the same one from the folder and from the server. |
 | `DelegateKit` | Client for the delegate daemon (tiered task dispatcher): packets, runs, tier health, approvals, held patches (read, apply, discard), and the run event stream. |
 | `CodingAgentKit` | Umbrella that re-exports `AgentCore`, `BridgeKit`, `FormerServerKit` and `DelegateKit`. |
 | `AgentTestSupport` | `MockBackend` (scriptable, injectable mid-stream failure) + SSE replay helpers for previews and deterministic tests — no live server needed. |
 | `CodingAgentKitApple` | Apple-only companion: `KeychainSecretStore`, `ConnectionProfile`, `ConnectionProfileStore`. Empty on Linux so the core stays portable. |
 | `codeagent` | Scriptable CLI that exercises the whole stack. |
 
-`BridgeKit`, `FormerServerKit` and `DelegateKit` depend only on `AgentCore`; the core never imports a concrete backend.
+`BridgeKit`, `FormerServerKit` and `DelegateKit` depend only on `AgentCore`; the core never imports a concrete backend. `LocalKit` depends on `AgentCore`, `BridgeKit` and `TranscriptKit`, and `TranscriptKit` on nothing.
 
 ## Requirements
 
@@ -43,7 +45,7 @@ Then depend on the umbrella, or just the pieces you need:
 
 ```swift
 .product(name: "CodingAgentKit", package: "CodingAgentKit")
-// or: "AgentCore", "BridgeKit", "FormerServerKit", "DelegateKit"
+// or: "AgentCore", "BridgeKit", "FormerServerKit", "DelegateKit", "LocalKit", "TranscriptKit"
 ```
 
 ## Library usage

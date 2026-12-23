@@ -33,6 +33,7 @@ let package = Package(
         .library(name: "AgentCore", targets: ["AgentCore"]),
         .library(name: "BridgeKit", targets: ["BridgeKit"]),
         .library(name: "TranscriptKit", targets: ["TranscriptKit"]),
+        .library(name: "LocalKit", targets: ["LocalKit"]),
         .library(name: "FormerServerKit", targets: ["FormerServerKit"]),
         .library(name: "DelegateKit", targets: ["DelegateKit"]),
         .library(name: "PreviewKit", targets: ["PreviewKit"]),
@@ -99,6 +100,11 @@ let package = Package(
         ),
         .target(
             name: "TranscriptKit",
+            swiftSettings: strict
+        ),
+        .target(
+            name: "LocalKit",
+            dependencies: ["AgentCore", "BridgeKit", "TranscriptKit"],
             swiftSettings: strict
         ),
         .target(
@@ -181,6 +187,11 @@ let package = Package(
         .testTarget(
             name: "TranscriptKitTests",
             dependencies: ["TranscriptKit"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "LocalKitTests",
+            dependencies: ["LocalKit", "TranscriptKit"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(

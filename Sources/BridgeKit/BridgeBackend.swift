@@ -850,8 +850,8 @@ struct BRSummary: Decodable {
 
 /// How a bridge names the model a session or an answer ran on: "opus" for Claude's own, and
 /// `<agent id>/<model id>` for a hosted agent's, whose model id may carry slashes of its own.
-enum BridgeModelName {
-    static func split(_ model: String?) -> (providerID: String?, modelID: String?) {
+package enum BridgeModelName {
+    package static func split(_ model: String?) -> (providerID: String?, modelID: String?) {
         guard let model, !model.isEmpty else { return (nil, nil) }
         guard let slash = model.firstIndex(of: "/"), slash != model.startIndex else { return (nil, model) }
         return (String(model[..<slash]), String(model[model.index(after: slash)...]))

@@ -118,6 +118,10 @@ public struct BackendCapabilities: Sendable, Hashable {
     /// Whether a level can be sent without a message and reach a turn under way at its next step
     /// (``CodingAgentBackend/setLiveEffort(sessionID:effort:)``).
     public var supportsLiveEffort: Bool
+    /// The backend reads conversations and does nothing else: nothing can be sent to one, answered
+    /// in it, renamed, stopped or deleted through it. Every other flag names one thing a server may
+    /// lack; this says there is no server, so a client asks for one where it would have sent.
+    public var watchesOnly: Bool
 
     public init(
         supportsFileBrowsing: Bool,
@@ -160,7 +164,8 @@ public struct BackendCapabilities: Sendable, Hashable {
         supportsQueueEffortEdit: Bool = false,
         supportsTerminals: Bool = false,
         supportsPeers: Bool = false,
-        supportsLiveEffort: Bool = false
+        supportsLiveEffort: Bool = false,
+        watchesOnly: Bool = false
     ) {
         self.supportsFileBrowsing = supportsFileBrowsing
         self.supportsDiffs = supportsDiffs
@@ -203,6 +208,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         self.supportsTerminals = supportsTerminals
         self.supportsPeers = supportsPeers
         self.supportsLiveEffort = supportsLiveEffort
+        self.watchesOnly = watchesOnly
     }
 }
 
