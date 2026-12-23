@@ -824,6 +824,8 @@ struct BRSummary: Decodable {
     let askedBy: BRLenient<PeerAskedBy>?
     /// The latest turn ran at ultracode, from a bridge that says so (1.83.0).
     let ultracode: Bool?
+    /// The question a terminal chat has stopped at, from a bridge that says so (1.87.0).
+    let asks: BRLenient<AskedQuestion>?
 
     func session(agentType: AgentType) -> AgentSession {
         let named = BridgeModelName.split(model)
@@ -842,7 +844,7 @@ struct BRSummary: Decodable {
             lastWords: (lastWords?.isEmpty ?? true) ? nil : lastWords, turnOpen: turnOpen,
             expertID: (expert?.isEmpty ?? true) ? nil : expert, isImported: imported,
             pullRequests: pullRequests.map { $0.compactMap(\.value) }.flatMap { $0.isEmpty ? nil : $0 },
-            askedBy: askedBy?.value, ranUltracode: ultracode)
+            askedBy: askedBy?.value, ranUltracode: ultracode, asks: asks?.value)
     }
 }
 

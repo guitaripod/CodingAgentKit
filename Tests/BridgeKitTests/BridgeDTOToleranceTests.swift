@@ -365,6 +365,19 @@ import Testing
         #expect(empty.session(agentType: .claudeCode).lastWords == nil)
     }
 
+    @Test func aSummaryCarriesTheQuestionAChatStoppedAtAndOneItCannotReadIsNone() throws {
+        let asking = try decode(
+            BRSummary.self,
+            #"{"id":"s7","title":"t","asks":{"id":"toolu_1","text":"Which database?","since":3}}"#)
+        #expect(
+            asking.session(agentType: .claudeCode).asks
+                == AskedQuestion(id: "toolu_1", text: "Which database?"))
+        let odd = try decode(BRSummary.self, #"{"id":"s8","title":"t","asks":"yes"}"#)
+        #expect(odd.session(agentType: .claudeCode).asks == nil)
+        let silent = try decode(BRSummary.self, #"{"id":"s9","title":"t"}"#)
+        #expect(silent.session(agentType: .claudeCode).asks == nil)
+    }
+
     @Test func summaryEmptyEffortStringMapsToNil() throws {
         let summary = try decode(BRSummary.self, #"{"id":"s2","title":"t","effort":""}"#)
         #expect(summary.session(agentType: .claudeCode).reasoningEffort == nil)

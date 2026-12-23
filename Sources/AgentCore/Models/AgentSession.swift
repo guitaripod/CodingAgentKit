@@ -40,6 +40,19 @@ public struct SessionRevision: Sendable, Hashable {
     }
 }
 
+/// A question an agent has put to the person and waits on, as a list can say it.
+public struct AskedQuestion: Identifiable, Sendable, Hashable, Codable {
+    /// The call that asks it, which is the id its ``QuestionRequest`` wears in the open chat.
+    public let id: String
+    /// The question on one line, the first of them when it asks several.
+    public let text: String
+
+    public init(id: String, text: String) {
+        self.id = id
+        self.text = text
+    }
+}
+
 public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
     /// The title a listing wears until the server has named the conversation. Sentinel rather
     /// than a word to draw: ``isPlaceholderTitle(_:)`` recognizes it and every client shows its
@@ -114,6 +127,10 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
     /// on a row nobody has read. Nil while a turn is open, once the chat has been read, and from a
     /// server that does not quote (opencode, a bridge before tailscode-server 1.26).
     public var lastWords: String?
+    /// The question the conversation has stopped at, for a list that would otherwise file a chat
+    /// waiting on the person with everything that finished. Nil when there is none, and from a
+    /// server that does not say (opencode, a tailscode-server before 1.87).
+    public var asks: AskedQuestion?
     /// The conversation's own turn is open — narrower than ``isActive``, which agents or work left
     /// running between turns also make true. Nil from a server that does not say (opencode,
     /// omp-bridge, a tailscode-server listing before it), where ``isActive`` is all there is.
@@ -175,7 +192,8 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         isImported: Bool? = nil,
         pullRequests: [PullRequest]? = nil,
         askedBy: PeerAskedBy? = nil,
-        ranUltracode: Bool? = nil
+        ranUltracode: Bool? = nil,
+        asks: AskedQuestion? = nil
     ) {
         self.id = id
         self.agentType = agentType
@@ -207,6 +225,7 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         self.pullRequests = pullRequests
         self.askedBy = askedBy
         self.ranUltracode = ranUltracode
+        self.asks = asks
     }
 
     /// Whether the server reports this person's marks at all. A listing that says `false` for a
