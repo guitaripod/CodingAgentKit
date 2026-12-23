@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.110.0
+
+### Added
+- **A computer's own Claude Code chats, with no server between.** `LocalKit` is a backend over the folder the CLI keeps its projects in. `LocalBackend(folder:readsNamedFiles:)` lists every chat under the name it has there (the person's from `/rename`, else the one Claude Code wrote, else its first prompt), opens one end first and then whole, follows it, its agents and its goal while the agent works, searches all of them and shows the pictures a transcript keeps. It reads and never writes. A chat wears the id tailscode-server gives the same transcript, so once a server runs on that computer the conversation goes on there. With `readsNamedFiles: false` nothing outside the folder is looked at, which is all a sandboxed app that was handed one folder may do; `LocalFolderUnreadable` says the folder was moved or may no longer be read.
+- `TranscriptKit`: the reader tailscode-server reads those transcripts with, now one reader for both and free of any server. It works on the file's bytes and decodes only the lines that say something. Over the 315 chats of one Mac it gives the same conversations as the reader it replaces for a fifth of the processor and a seventeenth of the memory, and lists them in 0.5 seconds instead of 4. A damaged line is passed over: a number nobody ever reached, words cut in half and a shape no line has are read by the tens of thousands in a test, and none stops it. The end of a chat that Claude Code took back and wrote again is read again, and whoever follows the chat is told to (`BackendEvent.resync`).
+- `BackendCapabilities.watchesOnly`: the backend reads conversations and does nothing else, so a client asks for a server where it would have sent.
+- `AgentSession.asks` (`AskedQuestion`): the question a chat has stopped at, from `LocalBackend` and from tailscode-server 1.87.0's `asks` on a listing. Nil where the server does not say.
+
 ## 0.109.1
 
 ### Fixed
