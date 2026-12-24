@@ -456,7 +456,10 @@ actor BridgeStream {
         for subs in sessionSubs.values {
             for continuation in subs.values { continuation.yield(.resync) }
         }
-        for continuation in machineSubs.values { continuation.yield("agents") }
+        for continuation in machineSubs.values {
+            continuation.yield("agents")
+            continuation.yield("choices")
+        }
     }
 
     private func failSessionSubs(_ error: Error) {

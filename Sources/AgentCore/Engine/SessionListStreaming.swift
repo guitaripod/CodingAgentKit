@@ -19,7 +19,7 @@ public protocol SubagentStreaming: Sendable {
 }
 
 /// A backend that says when something about the machine changed, by topic (`agents`,
-/// `schedules`, `experts`). Optional: callers that get nil keep asking on their own clock.
+/// `schedules`, `experts`, `choices`). Optional: callers that get nil keep asking on their own clock.
 public protocol MachineStreaming: Sendable {
     func machineEvents() async -> AsyncStream<String>?
 }

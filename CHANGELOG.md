@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.112.0
+
+### Added
+- `SharedChoice` and `SharedChoiceKeeping`: what a person chose in the app, kept by their servers and the same on every device. Each key is settled on its own, the later choice standing, and a choice taken back is remembered as one. `BridgeBackend` keeps them on tailscode-server 1.89.0 (`PATCH /choices/:shelf`), and `machineEvents()` says `choices` when another device changed something or when the stream lost its place.
+
+### Fixed
+- `machineEvents()` holds the server's stream open by itself. With nobody following the list or a conversation the connection was never dialled, or was let go of, and the caller waited for ever.
+
 ## 0.111.0
 
 ### Added
