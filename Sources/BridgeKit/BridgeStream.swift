@@ -227,8 +227,13 @@ actor BridgeStream {
         stopIfUnobserved()
     }
 
+    /// Whether anybody listens, to a conversation, the list, a conversation's agents or the machine.
+    private var isObserved: Bool {
+        !sessionSubs.isEmpty || !listSubs.isEmpty || !agentSubs.isEmpty || !machineSubs.isEmpty
+    }
+
     private func stopIfUnobserved() {
-        guard sessionSubs.isEmpty, listSubs.isEmpty, agentSubs.isEmpty, machineSubs.isEmpty else { return }
+        guard !isObserved else { return }
         connectionGeneration += 1
         connectionTask?.cancel()
         connectionTask = nil
@@ -249,7 +254,7 @@ actor BridgeStream {
     private func clearConnectionTask(generation: Int) {
         guard generation == connectionGeneration else { return }
         connectionTask = nil
-        if !sessionSubs.isEmpty || !listSubs.isEmpty || !agentSubs.isEmpty { ensureRunning() }
+        if isObserved { ensureRunning() }
     }
 
     /// Dials until cancelled. A connection that ends is dialled again with its cursor, so the
@@ -261,7 +266,7 @@ actor BridgeStream {
     private func runLoop(generation: Int) async {
         defer { clearConnectionTask(generation: generation) }
         while !Task.isCancelled {
-            guard !sessionSubs.isEmpty || !listSubs.isEmpty || !agentSubs.isEmpty else { return }
+            guard isObserved else { return }
             do {
                 try await connectOnce(generation: generation)
             } catch is CancellationError {
