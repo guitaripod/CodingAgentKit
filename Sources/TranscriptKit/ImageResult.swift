@@ -68,6 +68,13 @@ public enum ImageResult {
 /// substring test before any parsing: transcripts run to tens of megabytes and
 /// the record wanted is one line in a hundred thousand.
 enum TranscriptImage {
+    /// A picture as the model was shown it, and when.
+    struct Seen {
+        let data: Data
+        let mime: String
+        let at: Date?
+    }
+
     /// Where every picture in a transcript lives, by the id of the tool call that read it.
     ///
     /// A gallery asks for one picture per tap, and a transcript is scanned front to back to find
@@ -94,11 +101,9 @@ enum TranscriptImage {
 
     /// One line, read where the index said it was. A file that changed under the offset simply
     /// fails to parse and answers nothing.
-    static func bytes(transcriptPath: String, toolID: String, at offset: UInt64) -> (
-        data: Data, mime: String
-    )? {
+    static func bytes(transcriptPath: String, toolID: String, at offset: UInt64) -> Seen? {
         guard let size = TranscriptIndex.statSize(transcriptPath) else { return nil }
-        var found: (data: Data, mime: String)?
+        var found: Seen?
         TranscriptLines.read(
             path: transcriptPath, from: Int(offset), upTo: size, stretch: 256 << 10, includingTail: true
         ) { lines in
@@ -111,9 +116,7 @@ enum TranscriptImage {
         return found
     }
 
-    private static func image(in line: UnsafeRawBufferPointer, toolID: String) -> (
-        data: Data, mime: String
-    )? {
+    private static func image(in line: UnsafeRawBufferPointer, toolID: String) -> Seen? {
         guard ByteSearch.contains(line, toolID),
             let object = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
             let message = object["message"] as? [String: Any],
@@ -124,7 +127,9 @@ enum TranscriptImage {
                 let base64 = base64(block: block, result: object["toolUseResult"]),
                 let data = Data(base64Encoded: base64)
             else { return nil }
-            return (data, mime)
+            return Seen(
+                data: data, mime: mime,
+                at: (object["timestamp"] as? String).flatMap(TranscriptParser.parseTimestamp))
         }
         return nil
     }

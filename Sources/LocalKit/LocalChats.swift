@@ -142,22 +142,23 @@ actor LocalChats {
             }, scanned: found.scanned, truncated: found.truncated)
     }
 
-    /// The bytes of a picture: the file itself where this reader may look at it, and otherwise the
-    /// copy the transcript keeps of what the model was shown.
+    /// The bytes of a picture: the file itself where this reader may look at it and it is still the
+    /// one the call read, and otherwise the copy the transcript keeps of what the model was shown.
     func bytes(of file: FileReference) async throws -> Data {
         let query = file.url.flatMap { URLComponents(string: $0) }?.queryItems ?? []
         func value(_ name: String) -> String? { query.first { $0.name == name }?.value }
+        var kept: (data: Data, mime: String, at: Date?)?
+        if let tool = value("tool"), let session = value("session") {
+            kept = await index.imageBytes(session: session, toolID: tool)
+        }
         if readsNamedFiles, let path = ServerFile.path(of: file) ?? file.path,
+            kept?.at.map({ !MadeMedia.changed(path, after: $0) }) ?? true,
             let size = TranscriptIndex.statSize(path), size <= Self.wholeFileLimit,
             let data = FileManager.default.contents(atPath: path)
         {
             return data
         }
-        if let tool = value("tool"), let session = value("session"),
-            let kept = await index.imageBytes(session: session, toolID: tool)
-        {
-            return kept.data
-        }
+        if let kept { return kept.data }
         throw missing()
     }
 

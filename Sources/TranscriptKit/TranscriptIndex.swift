@@ -623,17 +623,22 @@ public actor TranscriptIndex {
     /// conversation has to keep showing what it was talking about. Searches the session's own
     /// transcript first, then its subagent sidecars: a picture a subagent looked at is docked in
     /// the conversation that spawned it.
-    public func imageBytes(session: String, toolID: String) async -> (data: Data, mime: String)? {
+    ///
+    /// It says when the model was shown it, so a file rewritten since can be told from the picture
+    /// this call looked at.
+    public func imageBytes(session: String, toolID: String) async -> (
+        data: Data, mime: String, at: Date?
+    )? {
         if pathByID[session] == nil { scan() }
         guard let path = pathByID[session] else { return nil }
         let size = fileSize(path)
-        if let known = imageOffsets[session], known.size == size,
-            let mark = known.offsets[toolID],
+        if let known = imageOffsets[session], let mark = known.offsets[toolID],
             let found = TranscriptImage.bytes(
                 transcriptPath: mark.path, toolID: toolID, at: mark.offset)
         {
-            return found
+            return (found.data, found.mime, found.at)
         }
+        if let known = imageOffsets[session], known.size == size { return nil }
         let sidecars = Self.sidecarFolders(transcriptPath: path)
         let mapped = await Task.detached(priority: .userInitiated) {
             var offsets: [String: (path: String, offset: UInt64)] = [:]
@@ -651,14 +656,14 @@ public actor TranscriptIndex {
         imageOffsets[session] = (size: size, offsets: mapped)
         pruneImageOffsets()
         guard let mark = mapped[toolID] else { return nil }
-        return TranscriptImage.bytes(
-            transcriptPath: mark.path, toolID: toolID, at: mark.offset)
+        return TranscriptImage.bytes(transcriptPath: mark.path, toolID: toolID, at: mark.offset)
+            .map { ($0.data, $0.mime, $0.at) }
     }
 
     /// Where every picture of a conversation sits in the files that hold it. Built by one scan and
     /// spent by every later tap: a gallery is a walk through pictures the transcript already
-    /// mentioned. Rebuilt whole when the transcript has grown, because a new turn's pictures are
-    /// past the end of what was mapped.
+    /// mentioned. A transcript only grows, so a picture found once is still where it was; a new turn's
+    /// pictures are past the end of what was mapped, and asking for one maps it again.
     private var imageOffsets: [String: (size: UInt64, offsets: [String: (path: String, offset: UInt64)])] = [:]
 
     private func pruneImageOffsets() {
