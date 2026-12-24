@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.111.0
+
+### Added
+- `PictureKeeper` and `MadeMedia.keeper`: whoever reads transcripts may hold on to the pictures in them. It is offered each picture as the disk proves which call made it or was shown it, and one it still holds counts as made by that call after its file has been rewritten or cleared away. Without one, a conversation loses the picture of every earlier pass of an agent that draws at one path, the next time it is read.
+- `MadeMedia.changed(_:after:)`: whether a file is still the one that stood there at a moment.
+
+### Changed
+- `TranscriptIndex.imageBytes` also says when the model was shown the picture, and finds one it has found before without mapping a transcript that has grown again.
+
+### Fixed
+- `LocalKit`: a picture the agent looked at is the one it looked at. A file rewritten since answers with the copy the transcript keeps, not with what stands at the path now.
+
 ## 0.110.0
 
 ### Added
