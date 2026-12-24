@@ -114,4 +114,46 @@ struct MadeMediaTests {
         }.first
         #expect(call?.made?.map(\.path) == ["\(dir)/chart.png"])
     }
+
+    /// A keeper that remembers names alone.
+    private final class Notebook: PictureKeeper, @unchecked Sendable {
+        private let lock = NSLock()
+        private var held: Set<String> = []
+        func keep(_ path: String, by toolID: String, at end: Date) {
+            _ = lock.withLock { held.insert("\(toolID)|\(path)") }
+        }
+        func holds(_ path: String, by toolID: String) -> Bool {
+            lock.withLock { held.contains("\(toolID)|\(path)") }
+        }
+    }
+
+    @Test("a picture somebody holds on to is made after its file is gone, and only by its own call")
+    func keptPastItsFile() throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        let input = json(["command": "render \(dir)/kept.png"])
+        func made(by call: String) -> [FileRef]? {
+            MadeMedia.files(
+                tool: "Bash", input: input, output: "", cwd: nil, toolID: call,
+                from: Date(timeIntervalSince1970: 0), to: Date())
+        }
+        try write("\(dir)/kept.png")
+        let before = MadeMedia.keeper
+        MadeMedia.keeper = Notebook()
+        defer { MadeMedia.keeper = before }
+        #expect(made(by: "keep-1")?.count == 1)
+        try FileManager.default.removeItem(atPath: "\(dir)/kept.png")
+        #expect(made(by: "keep-1")?.first?.filename == "kept.png")
+        #expect(made(by: "keep-2") == nil)
+    }
+
+    @Test("a file written after a moment has changed since, and so has one that is gone")
+    func changedSince() throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        try write("\(dir)/a.png")
+        #expect(!MadeMedia.changed("\(dir)/a.png", after: Date()))
+        #expect(MadeMedia.changed("\(dir)/a.png", after: Date().addingTimeInterval(-60)))
+        #expect(MadeMedia.changed("\(dir)/none.png", after: Date()))
+    }
 }

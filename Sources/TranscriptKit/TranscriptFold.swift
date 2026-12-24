@@ -222,7 +222,7 @@ public struct TranscriptFold: Sendable {
                         attachImage(
                             toolID,
                             mime: ImageResult.mime(block: block, result: line["toolUseResult"]),
-                            changed: &changed)
+                            at: stamp, changed: &changed)
                     case "text":
                         guard let raw = block["text"] as? String else { continue }
                         let said = self.notice(in: raw)
@@ -392,10 +392,13 @@ public struct TranscriptFold: Sendable {
     /// on the host and the part carries a bridge URL: a transcript keeps a
     /// base64 copy of every image ever read, and streaming those to a phone
     /// costs megabytes per scrollback.
-    private mutating func attachImage(_ toolID: String, mime: String?, changed: inout Set<String>) {
+    private mutating func attachImage(
+        _ toolID: String, mime: String?, at stamp: Date, changed: inout Set<String>
+    ) {
         guard let mime, let location = toolLocation[toolID],
             let file = imageRef(at: location, mime: mime, toolID: toolID)
         else { return }
+        if findsMadeFiles { MadeMedia.keeper?.keep(file.path, by: toolID, at: stamp) }
         let insertAt = location.partIndex + 1
         if let index = location.messageIndex {
             guard !isAttached(file, to: messages[index], at: insertAt) else { return }

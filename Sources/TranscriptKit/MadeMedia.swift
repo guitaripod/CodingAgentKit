@@ -17,10 +17,16 @@ import Foundation
 /// made by the call when the disk last changed it while the call ran, so an input the command
 /// only read is never shown, a file rewritten by a later call belongs to that later call, and a
 /// moved one still counts because a rename changes the file's status time.
+///
+/// The disk proves a file only for as long as it stands. An agent that draws a picture again and
+/// again at one path, or clears its scratch folder when it is done, took every earlier picture out
+/// of the conversation the next time it was read, so whoever can hold on to a copy says so
+/// (``keeper``): it is offered each picture as it is proved, and a file it still holds for a call
+/// counts as made by that call whatever has happened to the path since.
 public enum MadeMedia {
     /// How far a file's time may sit outside the call: a transcript stamps a line when it is
     /// written, not when the tool touched the disk.
-    static let slack: TimeInterval = 2
+    public static let slack: TimeInterval = 2
     /// The most files one call shows. A command that cuts a hundred frames named them by pattern,
     /// and a list of them is a gallery nobody asked for.
     static let most = 8
@@ -45,11 +51,15 @@ public enum MadeMedia {
         guard !candidates.isEmpty else { return nil }
         let earliest = start.addingTimeInterval(-slack).timeIntervalSince1970
         let latest = end.addingTimeInterval(slack).timeIntervalSince1970
+        let keeper = keeper
         var made: [FileRef] = []
         for path in candidates {
-            guard let mime = mime(of: path), let changed = changedAt(path),
-                changed >= earliest, changed <= latest
-            else { continue }
+            guard let mime = mime(of: path) else { continue }
+            if let changed = changedAt(path), changed >= earliest, changed <= latest {
+                keeper?.keep(path, by: toolID, at: end)
+            } else if keeper?.holds(path, by: toolID) != true {
+                continue
+            }
             made.append(
                 FileRef(
                     path: path, mime: mime, filename: (path as NSString).lastPathComponent,
@@ -58,6 +68,15 @@ public enum MadeMedia {
         }
         return made.isEmpty ? nil : made
     }
+
+    /// Who remembers the pictures calls made, or nil for a reader that only looks at the disk.
+    public static var keeper: (any PictureKeeper)? {
+        get { keeperLock.withLock { heldKeeper } }
+        set { keeperLock.withLock { heldKeeper = newValue } }
+    }
+
+    private static let keeperLock = NSLock()
+    nonisolated(unsafe) private static var heldKeeper: (any PictureKeeper)?
 
     /// Whether a media file's ending stands anywhere in a text: a dot, then letters that name a kind of
     /// media, then something that is neither. Nearly no call names one, and splitting every command
@@ -153,7 +172,7 @@ public enum MadeMedia {
 
     /// When the disk last changed a regular, non-empty file: its contents or, for a file moved or
     /// copied into place with its old times, its status.
-    private static func changedAt(_ path: String) -> TimeInterval? {
+    public static func changedAt(_ path: String) -> TimeInterval? {
         var info = stat()
         guard stat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_size > 0 else {
             return nil
@@ -169,6 +188,12 @@ public enum MadeMedia {
             TimeInterval(spec.tv_sec) + TimeInterval(spec.tv_nsec) / 1_000_000_000
         }
         return max(seconds(modified), seconds(status))
+    }
+
+    /// Whether a file is no longer the one that stood there at `moment`.
+    public static func changed(_ path: String, after moment: Date) -> Bool {
+        guard let changed = changedAt(path) else { return true }
+        return changed > moment.addingTimeInterval(slack).timeIntervalSince1970
     }
 
     /// The same address a client builds for a file a reply names, carrying the call's id so a
@@ -204,4 +229,15 @@ public enum MadeMedia {
 
     private static let unreserved = CharacterSet(
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+}
+
+/// Holds on to the pictures of a conversation past the life of their files (``MadeMedia/keeper``).
+/// Asked while a transcript is read, many times over for the same call, so both answers are quick
+/// and keeping what is already kept costs nothing.
+public protocol PictureKeeper: Sendable {
+    /// A call made the file at `path`, or handed it to the model, and ended at `end`.
+    func keep(_ path: String, by toolID: String, at end: Date)
+
+    /// Whether a copy of `path` as that call left it is still held.
+    func holds(_ path: String, by toolID: String) -> Bool
 }
