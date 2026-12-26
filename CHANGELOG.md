@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.113.0
+
+### Added
+- `renderWaitRequest(for:port:)` and `RenderWaitState`: a request a phone's background `URLSession` can hold until renders on the ComfyUI of the server's own machine are over, from tailscode-server 1.90.0's `GET /renders/wait`. A server from before it answers 404, which `RenderWaitState.decode` throws.
+
 ## 0.112.0
 
 ### Added

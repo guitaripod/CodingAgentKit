@@ -1207,6 +1207,10 @@ public protocol CodingAgentBackend: Sendable {
     /// desk for `awayAfter` seconds, answered with ``DeskPresence`` (`away: true`). Nil from a
     /// server that keeps no desks.
     func deskAwayRequest(awayAfter: TimeInterval) async throws -> TurnWaitRequest?
+    /// A side-effect-free request a background `URLSession` can hold until none of these jobs is in
+    /// the line of the ComfyUI on this server's own machine, answered with ``RenderWaitState``. Nil
+    /// from a backend that holds none; a server built before the route answers 404.
+    func renderWaitRequest(for ids: [String], port: Int) async throws -> TurnWaitRequest?
     /// Hands a notice this device would hold while its person is at a desk to the server that
     /// pushes to it, which sends it once they leave. `false` from a server that cannot: one with
     /// no push key, one that does not know this device, or one built before it.

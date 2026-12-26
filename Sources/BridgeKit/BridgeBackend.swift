@@ -2052,6 +2052,21 @@ extension BridgeBackend {
     }
 }
 
+/// `GET /renders/wait` of tailscode-server 1.90.0.
+extension BridgeBackend {
+    public func renderWaitRequest(for ids: [String], port: Int) async throws -> TurnWaitRequest? {
+        guard !ids.isEmpty else { return nil }
+        return TurnWaitRequest(
+            request: try builder.request(
+                .get, "/renders/wait",
+                query: [
+                    URLQueryItem(name: "ids", value: ids.joined(separator: ",")),
+                    URLQueryItem(name: "port", value: String(port)),
+                ]),
+            uploadsEmptyBody: false)
+    }
+}
+
 struct BRHeld: Decodable {
     let held: Bool?
 }
