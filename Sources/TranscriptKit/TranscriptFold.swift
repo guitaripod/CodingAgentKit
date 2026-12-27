@@ -335,8 +335,9 @@ public struct TranscriptFold: Sendable {
     /// an image the user sent still render as an image tomorrow — and keeps the
     /// machine-facing "use the Read tool" line out of the chat bubble.
     public static func userParts(_ raw: String) -> [Part] {
-        let text = ReplyStyle.strip(raw)
-        guard text.contains(Self.attachmentMarker) else { return [.text(text)] }
+        let whole = ReplyStyle.strip(raw)
+        let (text, clips) = AttachedClip.split(whole)
+        guard !clips.isEmpty || text.contains(Self.attachmentMarker) else { return [.text(text)] }
         var prose: [String] = []
         var files: [FileRef] = []
         for line in text.components(separatedBy: "\n") {
@@ -344,16 +345,19 @@ public struct TranscriptFold: Sendable {
                 prose.append(line)
                 continue
             }
-            files.append(
-                FileRef(
-                    path: path, mime: Self.mime(forPath: path),
-                    filename: (path as NSString).lastPathComponent,
-                    url: Self.attachmentURL(forPath: path)))
+            files.append(Self.sentFile(path))
         }
+        files += clips.map(Self.sentFile)
         guard !files.isEmpty else { return [.text(text)] }
         let remainder = prose.joined(separator: "\n").trimmingCharacters(
             in: .whitespacesAndNewlines)
         return files.map { Part.file($0) } + (remainder.isEmpty ? [] : [.text(remainder)])
+    }
+
+    private static func sentFile(_ path: String) -> FileRef {
+        FileRef(
+            path: path, mime: Self.mime(forPath: path),
+            filename: SentFile.name(of: path), url: Self.attachmentURL(forPath: path))
     }
 
     private static let attachmentMarker = "(use the Read tool to view it): "
@@ -383,7 +387,7 @@ public struct TranscriptFold: Sendable {
         case "heic": return "image/heic"
         case "webp": return "image/webp"
         case "pdf": return "application/pdf"
-        default: return "application/octet-stream"
+        default: return MadeMedia.mime(of: path) ?? "application/octet-stream"
         }
     }
 

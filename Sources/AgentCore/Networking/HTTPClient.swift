@@ -9,6 +9,7 @@ import Logging
 
 public struct HTTPClient: Sendable {
     private let session: URLSession
+    private let pieceSession: URLSession
     #if !canImport(FoundationNetworking)
         private let streamSession: URLSession
         /// Transcript reads get a pool of their own with the longer total budget
@@ -24,6 +25,7 @@ public struct HTTPClient: Sendable {
 
     public init(session: URLSession = .shared, logger: Logger = AgentLog.logger("http")) {
         self.session = session
+        self.pieceSession = session
         self.policy = .default
         #if !canImport(FoundationNetworking)
             self.streamSession = Self.makeStreamSession()
@@ -34,6 +36,7 @@ public struct HTTPClient: Sendable {
 
     public init(policy: ConnectionPolicy, logger: Logger = AgentLog.logger("http")) {
         self.session = SessionPool.session(for: policy)
+        self.pieceSession = SessionPool.pieces
         self.policy = policy
         #if !canImport(FoundationNetworking)
             self.streamSession = Self.makeStreamSession()
@@ -144,6 +147,19 @@ public struct HTTPClient: Sendable {
             }
             return data
         #endif
+    }
+
+    /// Sends one piece of a file on connections of its own, so a long upload takes none from the
+    /// conversation, and fails as soon as the network is gone instead of waiting for it: whoever
+    /// uploads tries again itself and says so meanwhile.
+    @discardableResult
+    public func sendPiece(_ request: URLRequest) async throws -> Data {
+        let (data, http) = try await exchange(request, timeout: .seconds(45), over: pieceSession)
+        guard (200..<300).contains(http.statusCode) else {
+            throw AgentError.http(
+                status: http.statusCode, body: String(data: data.prefix(4096), encoding: .utf8) ?? "")
+        }
+        return data
     }
 
     /// What a conditional read came back with: a body and the validator the server gave it, or
@@ -610,6 +626,16 @@ enum SessionPool {
     #if !canImport(FoundationNetworking)
         nonisolated(unsafe) private static var largeSessions: [ConnectionPolicy: URLSession] = [:]
     #endif
+
+    /// Connections for the pieces of a file, apart from everything else.
+    static let pieces: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForResource = 600
+        configuration.httpMaximumConnectionsPerHost = 6
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
+    }()
 
     static func session(for policy: ConnectionPolicy) -> URLSession {
         lock.withLock {

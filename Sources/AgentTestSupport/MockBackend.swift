@@ -31,6 +31,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
 {
     public let agentType: AgentType
     public let capabilities: BackendCapabilities
+    let uploads: MockUploads?
 
     private let script: [MockScriptStep]
     /// How many of the script's steps the transcript the backend *serves* already reflects. Nil
@@ -188,8 +189,10 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         experts: MockExperts? = nil,
         terminals: MockTerminalWorld? = nil,
         serverFiles: [String: Data] = [:],
-        peers: Bool = false
+        peers: Bool = false,
+        uploads: MockUploads? = nil
     ) {
+        self.uploads = uploads
         self.serverFiles = serverFiles
         self.agentRegistry = agentRegistry
         self.terminalWorld = terminals ?? MockTerminalWorld()
@@ -237,7 +240,8 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
                 supportsSchedules: schedules != nil, supportsMachineAgents: machineAgents != nil,
                 supportsExperts: experts != nil, supportsServerQueue: serverQueue,
                 supportsQueueEdit: serverQueue, supportsQueueEffortEdit: serverQueue,
-                supportsTerminals: terminals != nil, supportsPeers: peers, supportsLiveEffort: true)
+                supportsTerminals: terminals != nil, supportsPeers: peers, supportsLiveEffort: true,
+                supportsUploads: uploads != nil)
         mutable.withLock {
             $0.desks = deskPresence
             $0.chapters = chapters
@@ -514,6 +518,9 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
     }
 
     public func send(_ prompt: SendPrompt, to sessionID: String) async throws {
+        for id in prompt.attachments.compactMap(\.carriedID) {
+            _ = try await (uploads?.desk ?? .shared).landed(id, on: self)
+        }
         let outcome: (committed: [MockScriptStep], turn: [MockScriptStep], targets: [Subscriber])? =
             mutable.withLock { state in
             state.sentPrompts.append(prompt)
@@ -797,7 +804,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
             id: prompt.id, text: prompt.prompt.text, kind: prompt.kind,
             model: prompt.prompt.model?.modelID, effort: prompt.prompt.reasoningEffort,
             attachments: prompt.prompt.attachments.map {
-                QueuedAttachment(mime: $0.mime, filename: $0.filename, size: $0.data?.count)
+                QueuedAttachment(mime: $0.mime, filename: $0.filename, size: $0.data?.count ?? $0.size)
             },
             createdAt: Date())
     }

@@ -144,6 +144,7 @@ extension BridgeBackend {
         peerSupport.record((status?.peers ?? 0) >= 1)
         tailSupport.record((status?.tail ?? 0) >= 1)
         effortSupport.record((status?.effort ?? 0) >= 1)
+        uploadSupport.record((status?.uploads ?? 0) >= 1)
     }
 
     private func requireQueue() async throws {
@@ -153,19 +154,12 @@ extension BridgeBackend {
 
     public func enqueue(sessionID: String, prompt: EnqueuePrompt) async throws -> EnqueueResult {
         try await requireQueue()
-        let attachments = prompt.prompt.attachments.compactMap { attachment -> BRSendAttachment? in
-            guard let data = attachment.data, !data.isEmpty else { return nil }
-            return BRSendAttachment(
-                mime: attachment.mime, filename: attachment.filename,
-                dataBase64: data.base64EncodedString())
-        }
-        let body = try BridgeCoding.encoder.encode(
+        let data = try await posting(prompt.prompt.attachments, to: "/sessions/\(sessionID)/queue") { attachments in
             BREnqueue(
                 id: prompt.id, text: prompt.prompt.text, kind: prompt.kind.rawValue,
                 model: prompt.prompt.model.map(wireModel), effort: prompt.prompt.reasoningEffort,
-                attachments: attachments.isEmpty ? nil : attachments))
-        let data = try await http.send(
-            builder.request(.post, "/sessions/\(sessionID)/queue", body: body))
+                attachments: attachments)
+        }
         do {
             return try BridgeCoding.decoder.decode(BREnqueued.self, from: data).result
         } catch {

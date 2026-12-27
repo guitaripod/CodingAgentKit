@@ -1,7 +1,7 @@
 import Foundation
 
 public actor AgentConversation {
-    public let backend: any CodingAgentBackend
+    public nonisolated let backend: any CodingAgentBackend
     public let sessionID: String
 
     private let policy: ConnectionPolicy

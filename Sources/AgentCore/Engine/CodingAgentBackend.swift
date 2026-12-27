@@ -118,6 +118,9 @@ public struct BackendCapabilities: Sendable, Hashable {
     /// Whether a level can be sent without a message and reach a turn under way at its next step
     /// (``CodingAgentBackend/setLiveEffort(sessionID:effort:)``).
     public var supportsLiveEffort: Bool
+    /// The server takes a large file ahead of the message that names it (``UploadingBackend``) and
+    /// hands a video to its agent as pictures of its frames.
+    public var supportsUploads: Bool
     /// The backend reads conversations and does nothing else: nothing can be sent to one, answered
     /// in it, renamed, stopped or deleted through it. Every other flag names one thing a server may
     /// lack; this says there is no server, so a client asks for one where it would have sent.
@@ -165,6 +168,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         supportsTerminals: Bool = false,
         supportsPeers: Bool = false,
         supportsLiveEffort: Bool = false,
+        supportsUploads: Bool = false,
         watchesOnly: Bool = false
     ) {
         self.supportsFileBrowsing = supportsFileBrowsing
@@ -208,6 +212,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         self.supportsTerminals = supportsTerminals
         self.supportsPeers = supportsPeers
         self.supportsLiveEffort = supportsLiveEffort
+        self.supportsUploads = supportsUploads
         self.watchesOnly = watchesOnly
     }
 }

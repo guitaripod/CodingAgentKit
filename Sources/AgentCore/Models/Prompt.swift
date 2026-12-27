@@ -26,12 +26,15 @@ public struct PromptAttachment: Sendable, Hashable, Codable {
     public var filename: String?
     public var data: Data?
     public var url: String?
+    /// How many bytes the file has, where they are not in `data`.
+    public var size: Int?
 
-    public init(mime: String, filename: String? = nil, data: Data? = nil, url: String? = nil) {
+    public init(mime: String, filename: String? = nil, data: Data? = nil, url: String? = nil, size: Int? = nil) {
         self.mime = mime
         self.filename = filename
         self.data = data
         self.url = url
+        self.size = size
     }
 }
 

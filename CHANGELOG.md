@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.116.0
+
+### Added
+- `UploadDesk`: carries a video, or any file too large to ride inside a message, to a tailscode-server 1.95.0 or newer while the message is still being written. It keeps the file, sends it in pieces over four connections, tries a piece again, and goes on where it stopped after the network or the app went away. `keep` takes a file in, `begin` starts it towards a server, `progress(of:)` says how far it is, and `landed` waits for it when the message goes. What is kept goes after two days, and past 4 GB the oldest go first.
+- `PromptAttachment.carried(_:)`: an attachment the desk carries, named by its address in place of its bytes, so a queued or an interrupted message holds no video. `size` says what it weighs.
+- `UploadingBackend` and `supportsUploads`, which `BridgeBackend` answers from `/status`. `ClipSlimming` and `ClipHearing` let a client make a smaller copy on a slow connection and hear the words said in a video.
+- `AttachedClip` in `TranscriptKit`: what a server writes behind the person's words so an agent can see a video, and how a client takes it out again to show the video itself.
+- `SentFile.name(of:)`: the name a person gave a file they sent, without the mark the server keeps it under. The transcript shows it, and an agent is told it.
+- `MockUploads` in `AgentTestSupport`: a server's half of it, in memory.
+
 ## 0.115.0
 
 ### Changed

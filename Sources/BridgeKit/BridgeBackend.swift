@@ -25,6 +25,7 @@ public struct BridgeBackend: CodingAgentBackend {
         value.supportsPeers = peerSupport.isSupported
         value.transcriptReadsDifferences = tailSupport.isSupported
         value.supportsLiveEffort = effortSupport.isSupported
+        value.supportsUploads = uploadSupport.isSupported
         return value
     }
 
@@ -100,6 +101,8 @@ public struct BridgeBackend: CodingAgentBackend {
     let tailSupport: BridgeQueueSupport
     /// Whether this bridge takes a level without a message (`POST /sessions/:id/effort`).
     let effortSupport: BridgeQueueSupport
+    /// Whether this bridge takes a large file ahead of its message (`/uploads`).
+    let uploadSupport: BridgeQueueSupport
     let machineFacts: BridgeMachineFacts
     private let stream: BridgeStream
     private let transcripts: BridgeTranscripts
@@ -125,6 +128,7 @@ public struct BridgeBackend: CodingAgentBackend {
         self.tailSupport = BridgeQueueRegistry.support(config: config, agentType: agentType, fact: "tail")
         self.effortSupport = BridgeQueueRegistry.support(
             config: config, agentType: agentType, fact: "effort")
+        self.uploadSupport = BridgeQueueRegistry.support(config: config, agentType: agentType, fact: "uploads")
         self.machineFacts = BridgeMachineRegistry.facts(config: config, agentType: agentType)
     }
 
@@ -143,6 +147,7 @@ public struct BridgeBackend: CodingAgentBackend {
         peerSupport.record((status.peers ?? 0) >= 1)
         tailSupport.record((status.tail ?? 0) >= 1)
         effortSupport.record((status.effort ?? 0) >= 1)
+        uploadSupport.record((status.uploads ?? 0) >= 1)
         machineFacts.record(
             schedules: (status.schedules ?? 0) >= 1, agents: (status.agents ?? 0) >= 1,
             experts: (status.experts ?? 0) >= 1, terminals: (status.terminals ?? 0) >= 1,
@@ -504,20 +509,13 @@ public struct BridgeBackend: CodingAgentBackend {
     }
 
     public func send(_ prompt: SendPrompt, to sessionID: String) async throws {
-        let attachments = prompt.attachments.compactMap { attachment -> BRSendAttachment? in
-            guard let data = attachment.data, !data.isEmpty else { return nil }
-            return BRSendAttachment(
-                mime: attachment.mime, filename: attachment.filename,
-                dataBase64: data.base64EncodedString())
-        }
-        let body = try BridgeCoding.encoder.encode(
+        _ = try await posting(prompt.attachments, to: "/sessions/\(sessionID)/message") { attachments in
             BRSend(
                 text: prompt.text, model: prompt.model.map(wireModel), effort: prompt.reasoningEffort,
-                mode: prompt.agent, attachments: attachments.isEmpty ? nil : attachments,
+                mode: prompt.agent, attachments: attachments,
                 replyStyle: prompt.replyStyle ?? ReplyStyleSource.style(for: sessionID),
-                peers: (prompt.peers?.isEmpty ?? true) ? nil : prompt.peers))
-        _ = try await http.send(
-            builder.request(.post, "/sessions/\(sessionID)/message", body: body))
+                peers: (prompt.peers?.isEmpty ?? true) ? nil : prompt.peers)
+        }
     }
 
     /// How a model is named on the wire: Claude's by its own id, and a hosted agent's (opencode,
@@ -1363,7 +1361,10 @@ struct BRSend: Encodable {
 struct BRSendAttachment: Encodable {
     let mime: String
     let filename: String?
-    let dataBase64: String
+    var dataBase64: String?
+    /// The upload that holds the file, in place of its bytes (tailscode-server 1.94).
+    var upload: String?
+    var words: [SpokenLine]?
 }
 
 /// Decodes tailscode-server SSE payloads into `BackendEvent`s.
@@ -1753,6 +1754,8 @@ struct BRStatus: Decodable {
     let tail: Int?
     /// The version of a level sent without a message, absent on a bridge before 1.82.
     let effort: Int?
+    /// The version of `/uploads`, absent on a bridge before 1.94.
+    let uploads: Int?
     /// How many phones and iPads registered for pushes in the last 30 days, absent on a bridge
     /// before 1.76.
     let phones: Int?
