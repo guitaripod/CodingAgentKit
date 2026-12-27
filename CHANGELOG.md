@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.114.1
+
+### Fixed
+- `WorkedTime` counts nothing for a line dated before the one it follows, where a record out of order used to add its hours again and again.
+
 ## 0.114.0
 
 ### Added

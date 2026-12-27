@@ -105,6 +105,18 @@ struct WorkedLedgerTests {
         return (file.path, TranscriptIndex.statSize(file.path) ?? 0)
     }
 
+    @Test("A line dated before the one it follows takes no time and gives none back")
+    func clockSetBack() {
+        var work = WorkedTime()
+        work.take(.prompt, at: Date(timeIntervalSince1970: 1_000))
+        work.take(.step(byAgent: true), at: Date(timeIntervalSince1970: 1_010))
+        for second in [400.0, 500, 600] {
+            work.take(.prompt, at: Date(timeIntervalSince1970: second))
+            work.take(.end(byAgent: true), at: Date(timeIntervalSince1970: second + 50))
+        }
+        #expect(work.reading(turnOpen: false).seconds == 10)
+    }
+
     @Test("Counting on from where it stopped says what counting from the start says")
     func carriesOn() throws {
         let lines = [

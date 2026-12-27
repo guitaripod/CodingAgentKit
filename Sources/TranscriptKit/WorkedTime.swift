@@ -43,9 +43,12 @@ public struct WorkedTime: Codable, Sendable, Equatable {
         case note
     }
 
-    public mutating func take(_ event: Event, at date: Date) {
+    /// Counts one line on. A line dated before the one it follows was written after it all the same, by
+    /// a clock that was set back, and takes no time.
+    public mutating func take(_ event: Event, at written: Date) {
+        let date = max(written, lastAt ?? written)
         beganAt = beganAt ?? date
-        defer { lastAt = max(lastAt ?? date, date) }
+        defer { lastAt = date }
         passSilence(until: date)
         switch event {
         case .prompt:
