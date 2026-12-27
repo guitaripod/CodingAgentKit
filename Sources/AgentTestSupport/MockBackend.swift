@@ -240,8 +240,8 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
                 supportsSchedules: schedules != nil, supportsMachineAgents: machineAgents != nil,
                 supportsExperts: experts != nil, supportsServerQueue: serverQueue,
                 supportsQueueEdit: serverQueue, supportsQueueEffortEdit: serverQueue,
-                supportsTerminals: terminals != nil, supportsPeers: peers, supportsLiveEffort: true,
-                supportsUploads: uploads != nil)
+                supportsTerminals: terminals != nil, supportsPeers: peers, supportsChatLinks: peers,
+                supportsLiveEffort: true, supportsUploads: uploads != nil)
         mutable.withLock {
             $0.desks = deskPresence
             $0.chapters = chapters

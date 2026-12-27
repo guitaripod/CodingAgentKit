@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.117.0
+
+### Added
+- A roster names the person's other chats as well as models: `PeerRosterEntry.chat` (`PeerChatRef`), which the conversation's model may read and ask. `AgentCapabilities.supportsChatLinks` says whether a server takes one, which tailscode-server does from 1.96.0.
+- `PeerRun.chat` and `PeerRun.question` for a question put to such a chat, and `PeerRunState.waitingForTurn` while it waits behind what that chat is doing.
+- `PeerHostingBackend.peerGrant(leadSession:leadMachine:chats:)`: leave for a conversation on another server to read and ask the chats it names, and no others.
+
 ## 0.116.0
 
 ### Added

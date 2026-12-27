@@ -2,7 +2,7 @@ import AgentCore
 import Foundation
 
 extension MockBackend: PeerHostingBackend {
-    public func peerGrant(leadSession: String, leadMachine: String?) async throws -> PeerGrant {
+    public func peerGrant(leadSession: String, leadMachine: String?, chats: [String]) async throws -> PeerGrant {
         let count = withMachine { state -> Int in
             state.peerGrants += 1
             return state.peerGrants

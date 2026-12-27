@@ -23,6 +23,7 @@ public struct BridgeBackend: CodingAgentBackend {
         value.supportsTerminals = machineFacts.holdsTerminals
         value.transcriptCarriesSidecar = detailSupport.isSupported
         value.supportsPeers = peerSupport.isSupported
+        value.supportsChatLinks = chatLinkSupport.isSupported
         value.transcriptReadsDifferences = tailSupport.isSupported
         value.supportsLiveEffort = effortSupport.isSupported
         value.supportsUploads = uploadSupport.isSupported
@@ -96,6 +97,8 @@ public struct BridgeBackend: CodingAgentBackend {
     /// Whether this bridge's session read carries the goal and the cut-off turn (`detail`).
     let detailSupport: BridgeQueueSupport
     let peerSupport: BridgeQueueSupport
+    /// Whether this bridge takes a chat that is already there in a roster (`peers` 2).
+    let chatLinkSupport: BridgeQueueSupport
     /// Whether this bridge answers part of a session read (`tail`): the end of it, and what
     /// changed since the copy a client holds.
     let tailSupport: BridgeQueueSupport
@@ -125,6 +128,8 @@ public struct BridgeBackend: CodingAgentBackend {
         self.detailSupport = BridgeQueueRegistry.support(
             config: config, agentType: agentType, fact: "detail")
         self.peerSupport = BridgeQueueRegistry.support(config: config, agentType: agentType, fact: "peers")
+        self.chatLinkSupport = BridgeQueueRegistry.support(
+            config: config, agentType: agentType, fact: "chat-links")
         self.tailSupport = BridgeQueueRegistry.support(config: config, agentType: agentType, fact: "tail")
         self.effortSupport = BridgeQueueRegistry.support(
             config: config, agentType: agentType, fact: "effort")
@@ -145,6 +150,7 @@ public struct BridgeBackend: CodingAgentBackend {
         queueSupport.record((status.queue ?? 0) >= 1)
         detailSupport.record((status.detail ?? 0) >= 1)
         peerSupport.record((status.peers ?? 0) >= 1)
+        chatLinkSupport.record((status.peers ?? 0) >= 2)
         tailSupport.record((status.tail ?? 0) >= 1)
         effortSupport.record((status.effort ?? 0) >= 1)
         uploadSupport.record((status.uploads ?? 0) >= 1)
@@ -1748,7 +1754,8 @@ struct BRStatus: Decodable {
     let detail: Int?
     /// Whether Claude Code is on the machine, absent on a bridge that takes it to be.
     let claudeInstalled: Bool?
-    /// The version of model peers, absent on a bridge before 1.72.
+    /// The version of model peers, absent on a bridge before 1.72. From 2 (1.96) a roster names
+    /// chats too.
     let peers: Int?
     /// The version of the partial session reads, absent on a bridge before 1.81.
     let tail: Int?

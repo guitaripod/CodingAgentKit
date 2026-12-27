@@ -115,6 +115,10 @@ public struct BackendCapabilities: Sendable, Hashable {
     /// The server takes @-mentioned models in a send and runs them as peers of the conversation's
     /// model (``PeerHostingBackend``, ``SendPrompt/peers``).
     public var supportsPeers: Bool
+    /// The server takes one of the person's other chats in a send as well, for the conversation's
+    /// model to read and ask (``PeerRosterEntry/chat``), and answers such questions from chats on
+    /// other servers.
+    public var supportsChatLinks: Bool
     /// Whether a level can be sent without a message and reach a turn under way at its next step
     /// (``CodingAgentBackend/setLiveEffort(sessionID:effort:)``).
     public var supportsLiveEffort: Bool
@@ -167,6 +171,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         supportsQueueEffortEdit: Bool = false,
         supportsTerminals: Bool = false,
         supportsPeers: Bool = false,
+        supportsChatLinks: Bool = false,
         supportsLiveEffort: Bool = false,
         supportsUploads: Bool = false,
         watchesOnly: Bool = false
@@ -211,6 +216,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         self.supportsQueueEffortEdit = supportsQueueEffortEdit
         self.supportsTerminals = supportsTerminals
         self.supportsPeers = supportsPeers
+        self.supportsChatLinks = supportsChatLinks
         self.supportsLiveEffort = supportsLiveEffort
         self.supportsUploads = supportsUploads
         self.watchesOnly = watchesOnly

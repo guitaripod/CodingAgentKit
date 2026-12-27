@@ -408,6 +408,52 @@ private let itemJSON =
         #expect(bridge.hits("POST", "/sessions/s1/peers/astra#1/stop") == 1)
     }
 
+    @Test func aBridgeOfTheSecondVersionTakesChatsInARosterAndAnOlderOneDoesNot() async throws {
+        let old = QueueBridge.named("chatlinks-old.test")
+        old.publish(200, #"{"agent":"claude","model":"opus","version":"1.94.0","queue":1,"peers":1}"#, at: "/status")
+        let before = backend(host: "chatlinks-old.test")
+        _ = try await before.health()
+        #expect(before.capabilities.supportsPeers)
+        #expect(!before.capabilities.supportsChatLinks)
+
+        let new = QueueBridge.named("chatlinks.test")
+        new.publish(200, #"{"agent":"claude","model":"opus","version":"1.96.0","queue":1,"peers":2}"#, at: "/status")
+        let now = backend(host: "chatlinks.test")
+        _ = try await now.health()
+        #expect(now.capabilities.supportsPeers)
+        #expect(now.capabilities.supportsChatLinks)
+    }
+
+    @Test func aGrantNamesTheChatsItOpensAndIsSilentWithoutAny() async throws {
+        let bridge = QueueBridge.named("chatgrant.test")
+        bridge.publish(200, #"{"grant":"g","expires":"2026-12-28T09:00:00Z"}"#, method: "POST", at: "/peers/grant")
+        let backend = backend(host: "chatgrant.test")
+
+        _ = try await backend.peerGrant(leadSession: "lead", leadMachine: "mac", chats: ["film"])
+        #expect(bridge.lastBody("POST", "/peers/grant")?["chats"] as? [String] == ["film"])
+
+        _ = try await backend.peerGrant(leadSession: "lead", leadMachine: "mac")
+        #expect(bridge.lastBody("POST", "/peers/grant")?["chats"] == nil)
+    }
+
+    @Test func aQuestionToAChatReadsAsOneAndAStateFromANewerBridgeAsWorking() throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        func run(_ state: String) throws -> PeerRun {
+            try decoder.decode(
+                PeerRun.self,
+                from: Data(
+                    #"{"run":"film#1","handle":"film","name":"Pixie film","role":"ask","model":"opus","machine":"arch","server":"","state":"\#(state)","startedAt":"2026-12-27T09:00:00Z","chat":{"sessionID":"2F3B","title":"Pixie film"},"question":"Which stills?"}"#
+                        .utf8))
+        }
+        let waits = try run("waitingForTurn")
+        #expect(waits.state == .waitingForTurn)
+        #expect(!waits.state.isSettled)
+        #expect(waits.chat == PeerChatRef(sessionID: "2F3B", title: "Pixie film"))
+        #expect(waits.question == "Which stills?")
+        #expect(try run("dreaming").state == .working)
+    }
+
     @Test func aCardsStepsAskForItsRunWithItsHashIntact() async throws {
         let bridge = QueueBridge.named("peersteps.test")
         bridge.publish(200, #"{"id":"peer:astra#1","messages":[]}"#, at: "/sessions/s1/agents/peer:astra#1")

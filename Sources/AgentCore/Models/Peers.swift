@@ -24,7 +24,18 @@ public struct PeerServerRef: Sendable, Hashable, Codable {
     }
 }
 
-/// One model the person @-mentioned, as `SendRequest.peers` carries it to the lead's bridge
+/// A conversation that is already there, by the id its own server knows it under.
+public struct PeerChatRef: Sendable, Hashable, Codable {
+    public var sessionID: String
+    public var title: String
+
+    public init(sessionID: String, title: String) {
+        self.sessionID = sessionID
+        self.title = title
+    }
+}
+
+/// One model the person @-mentioned, or one of their chats, as `SendRequest.peers` carries it to the lead's bridge
 /// (tailscode-server 1.72). The bridge checks it, keeps it on the conversation's roster and writes
 /// the `<peers>` block the lead reads.
 public struct PeerRosterEntry: Sendable, Hashable, Codable {
@@ -45,12 +56,16 @@ public struct PeerRosterEntry: Sendable, Hashable, Codable {
     public var grant: String?
     /// The model runs on the machine itself, so a run of it costs nothing.
     public var local: Bool?
+    /// The entry is this conversation rather than a model: the lead may read it and ask it
+    /// (``AgentCapabilities/supportsChatLinks``), and nothing is started for it.
+    public var chat: PeerChatRef?
 
     public init(
         handle: String, name: String, server: PeerServerRef, model: String, label: String? = nil,
         level: String? = nil, role: PeerRole = .work, copies: Int? = nil, grant: String? = nil,
-        local: Bool? = nil
+        local: Bool? = nil, chat: PeerChatRef? = nil
     ) {
+        self.chat = chat
         self.handle = handle
         self.name = name
         self.server = server
@@ -73,6 +88,8 @@ public enum PeerRunState: String, Sendable, Hashable, Codable, CaseIterable {
     case waitingForMachine
     case waitingForChange
     case checking
+    /// A question to a chat that waits behind the turn that chat is on.
+    case waitingForTurn
     case done
     case failed
     case stopped
@@ -193,6 +210,10 @@ public struct PeerRun: Sendable, Hashable, Codable {
     public var settledAt: Date?
     /// When the run's machine stopped answering, while it has not answered since.
     public var awaySince: Date?
+    /// The conversation asked, when the run is a question to one of the person's chats.
+    public var chat: PeerChatRef?
+    /// The first words of what it was asked.
+    public var question: String?
 
     public init(
         run: String, handle: String, name: String, role: PeerRole, model: String, level: String? = nil,
@@ -200,8 +221,11 @@ public struct PeerRun: Sendable, Hashable, Codable {
         state: PeerRunState, step: String? = nil, asks: [PeerAsk]? = nil, headline: String? = nil,
         files: PeerPatch? = nil, applied: PeerApplied? = nil, checks: [PeerCheck]? = nil,
         checking: String? = nil, spendUSD: Double? = nil, ran: String? = nil, failure: String? = nil,
-        refusal: ModelRefusal? = nil, startedAt: Date, settledAt: Date? = nil, awaySince: Date? = nil
+        refusal: ModelRefusal? = nil, startedAt: Date, settledAt: Date? = nil, awaySince: Date? = nil,
+        chat: PeerChatRef? = nil, question: String? = nil
     ) {
+        self.chat = chat
+        self.question = question
         self.refusal = refusal
         self.run = run
         self.handle = handle
@@ -261,10 +285,18 @@ public struct PeerGrant: Sendable, Hashable, Codable {
 /// The bridges that speak model peers (tailscode-server 1.72): a grant for a lead on another
 /// server, and a run stopped from its card.
 public protocol PeerHostingBackend: Sendable {
-    /// Asks this server for leave for `leadSession`, which runs on `leadMachine`, to start runs here.
-    func peerGrant(leadSession: String, leadMachine: String?) async throws -> PeerGrant
+    /// Asks this server for leave for `leadSession`, which runs on `leadMachine`, to start runs here,
+    /// and to read and ask the conversations here named in `chats`, and no others.
+    func peerGrant(leadSession: String, leadMachine: String?, chats: [String]) async throws -> PeerGrant
     /// Stops one run a conversation on this server leads, and that run alone.
     func stopPeerRun(sessionID: String, run: String) async throws
     /// Stops the lead's turn and leaves every run it started going (⌥Stop, a long press on the phone).
     func abortKeepingPeers(sessionID: String) async throws
+}
+
+extension PeerHostingBackend {
+    /// Leave to start runs here, and to reach no conversation that is already here.
+    public func peerGrant(leadSession: String, leadMachine: String?) async throws -> PeerGrant {
+        try await peerGrant(leadSession: leadSession, leadMachine: leadMachine, chats: [])
+    }
 }
