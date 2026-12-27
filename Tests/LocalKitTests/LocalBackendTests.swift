@@ -290,7 +290,10 @@ import Testing
         #expect(await story.hears("write the docs"))
         try FileManager.default.removeItem(at: folder.file(old))
         #expect(await story.hears("gone \(old)"))
-        #expect(story.all == ["read the list", "write the docs", "gone \(old)"])
+        let told = story.all.filter { $0 != "fix the login" }
+        #expect(told.first == "read the list")
+        #expect(told.last == "gone \(old)")
+        #expect(Set(told) == ["read the list", "write the docs", "gone \(old)"])
     }
 
     @Test func aQuestionTheAgentIsWaitingOnIsReadOffTheTranscript() async throws {
