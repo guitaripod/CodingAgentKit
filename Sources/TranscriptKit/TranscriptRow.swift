@@ -24,6 +24,11 @@ public struct TranscriptRow: Sendable, Equatable {
     /// The question the conversation has stopped at; nil once it is answered, and once nobody has
     /// answered it for longer than ``TranscriptIndex/questionWindow``.
     public var asks: OpenQuestion?
+    /// How long the agent has worked in it, in seconds: every turn that is over. Nil until its
+    /// transcript has been counted (``WorkedLedger``).
+    public var workedSeconds: TimeInterval?
+    /// When the turn that is at work began, whose time comes on top of ``workedSeconds``.
+    public var turnStartedAt: Date?
 }
 
 /// Who a conversation has its title from.

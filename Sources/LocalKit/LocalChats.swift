@@ -60,8 +60,15 @@ actor LocalChats {
         self.folder = folder
         self.readsNamedFiles = readsNamedFiles
         index = TranscriptIndex(
-            root: folder, findsMadeFiles: readsNamedFiles,
+            root: folder, findsMadeFiles: readsNamedFiles, ledger: WorkedLedger(file: Self.workedFile(for: folder)),
             owners: { readsNamedFiles ? LiveCLI.sessionsServed() : nil })
+    }
+
+    /// Where the hours counted in a folder are kept: the app's caches, since they can be counted again.
+    private static func workedFile(for folder: URL) -> URL? {
+        let folderKey = folder.path.utf8.reduce(UInt64(14_695_981_039_346_656_037)) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 }
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("tailscode/worked-\(String(folderKey, radix: 16)).json")
     }
 
     nonisolated func checkReadable() throws {

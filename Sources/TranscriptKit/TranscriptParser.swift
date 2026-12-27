@@ -278,7 +278,7 @@ public enum TranscriptParser {
         newest(atPath: path, contentDate(of:))
     }
 
-    private static func contentDate(of line: [String: Any]) -> Date? {
+    static func contentDate(of line: [String: Any]) -> Date? {
         guard let type = line["type"] as? String, conversationLineTypes.contains(type) else { return nil }
         return (line["timestamp"] as? String).flatMap(parseTimestamp)
     }
@@ -390,7 +390,7 @@ public enum TranscriptParser {
     /// A subagent's lines are its own turn: its `end_turn` does not end the parent's and its
     /// `tool_use` does not keep the parent open. A `turn_duration` is honoured from any CLI that
     /// does write one, the least ambiguous signal there is.
-    private static func turnVerdict(of line: [String: Any]) -> Bool? {
+    static func turnVerdict(of line: [String: Any]) -> Bool? {
         guard line["isSidechain"] as? Bool != true else { return nil }
         switch line["type"] as? String {
         case "system":

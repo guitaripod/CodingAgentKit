@@ -826,6 +826,9 @@ struct BRSummary: Decodable {
     let ultracode: Bool?
     /// The question a terminal chat has stopped at, from a bridge that says so (1.87.0).
     let asks: BRLenient<AskedQuestion>?
+    /// How long the agent has worked in it, from a bridge that counts (1.92.0).
+    let workedSeconds: Double?
+    let turnStartedAt: Date?
 
     func session(agentType: AgentType) -> AgentSession {
         let named = BridgeModelName.split(model)
@@ -844,7 +847,8 @@ struct BRSummary: Decodable {
             lastWords: (lastWords?.isEmpty ?? true) ? nil : lastWords, turnOpen: turnOpen,
             expertID: (expert?.isEmpty ?? true) ? nil : expert, isImported: imported,
             pullRequests: pullRequests.map { $0.compactMap(\.value) }.flatMap { $0.isEmpty ? nil : $0 },
-            askedBy: askedBy?.value, ranUltracode: ultracode, asks: asks?.value)
+            askedBy: askedBy?.value, ranUltracode: ultracode, asks: asks?.value,
+            workedSeconds: workedSeconds, turnStartedAt: turnStartedAt)
     }
 }
 

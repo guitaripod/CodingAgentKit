@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.114.0
+
+### Added
+- `AgentSession.workedSeconds` and `turnStartedAt`: how long an agent has worked in a conversation, its turns added together, and when the open one began. The time between turns, and the time a question stood unanswered, is left out. `timeWorked(asOf:)` is the figure to show. They come from tailscode-server 1.92.0's `GET /sessions` and, for the chats of the computer an app runs on, from `LocalKit`; both are nil where nobody has counted.
+- `WorkedTime` and `WorkedLedger` in `TranscriptKit`: the counting itself, a fold over a transcript's lines, and the count of every transcript on a machine. It is done once, off to the side of the list, kept in a file and carried on with what is written since.
+
 ## 0.113.0
 
 ### Added

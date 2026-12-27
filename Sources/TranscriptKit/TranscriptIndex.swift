@@ -79,6 +79,7 @@ public actor TranscriptIndex {
     private let root: URL
     private let defaultModel: @Sendable () -> String?
     private let findsMadeFiles: Bool
+    private let ledger: WorkedLedger?
     private var cache: [String: CacheSlot] = [:]
     private var pathByID: [String: String] = [:]
     private var folds: [String: FoldState] = [:]
@@ -97,16 +98,19 @@ public actor TranscriptIndex {
     ///     reader that cannot know, and the conversation then names none.
     ///   - findsMadeFiles: whether the files a call made are proved on disk (``MadeMedia``), which
     ///     looks outside `root`. A reader that was given only that folder says no.
+    ///   - ledger: counts how long each conversation was worked in. Without one no row says.
     ///   - owners: the sessions a live CLI is serving right now, or nil when the machine cannot
     ///     say. Defaults to cannot-say, so an index that was not handed the machine's word
     ///     concludes nothing from it.
     public init(
         root: URL, defaultModel: @escaping @Sendable () -> String? = { nil },
-        findsMadeFiles: Bool = true, owners: @escaping @Sendable () -> Set<String>? = { nil }
+        findsMadeFiles: Bool = true, ledger: WorkedLedger? = nil,
+        owners: @escaping @Sendable () -> Set<String>? = { nil }
     ) {
         self.root = root
         self.defaultModel = defaultModel
         self.findsMadeFiles = findsMadeFiles
+        self.ledger = ledger
         self.owners = owners
     }
 
@@ -1189,6 +1193,7 @@ public actor TranscriptIndex {
             || isSidecarActive(transcriptPath: entry.path, after: threshold)
             || openFanoutAgents(transcriptPath: entry.path) > 0
         let agents = active ? agentActivity(transcriptPath: entry.path) : nil
+        let work = ledger?.work(atPath: entry.path)?.reading(turnOpen: turnOpen)
         return TranscriptRow(
             id: entry.id,
             title: entry.title,
@@ -1202,7 +1207,8 @@ public actor TranscriptIndex {
             agents: agents?.count,
             agentTask: agents?.task,
             lastWords: active ? nil : entry.lastWords,
-            asks: entry.updatedAt.timeIntervalSinceNow > -Self.questionWindow ? entry.asks : nil)
+            asks: entry.updatedAt.timeIntervalSinceNow > -Self.questionWindow ? entry.asks : nil,
+            workedSeconds: work?.seconds, turnStartedAt: work?.turnStartedAt)
     }
 
     /// A lookup for a session that has no transcript yet — every freshly created chat, until its
@@ -1241,6 +1247,15 @@ public actor TranscriptIndex {
             goalTasks[stale] = nil
         }
         pruneParseCaches()
+        ledger?.count(
+            cache.sorted { $0.value.mtime > $1.value.mtime }.map { (path: $0.key, size: $0.value.size) })
+    }
+
+    /// How long each conversation has been worked in, for the ones already counted.
+    public func transcriptWork() -> [String: WorkedTime] {
+        guard let ledger else { return [:] }
+        scan()
+        return pathByID.compactMapValues { ledger.work(atPath: $0) }
     }
 
     /// Whether no other transcript of the same conversation was written later than this one.

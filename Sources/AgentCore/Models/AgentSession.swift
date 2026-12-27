@@ -135,6 +135,14 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
     /// running between turns also make true. Nil from a server that does not say (opencode,
     /// omp-bridge, a tailscode-server listing before it), where ``isActive`` is all there is.
     public var turnOpen: Bool?
+    /// How long the agent has worked in the conversation, in seconds: every turn that is over, added
+    /// together, and none of the time between them. Nil from a server that does not count it
+    /// (opencode, a tailscode-server before 1.92) and until it has.
+    public var workedSeconds: TimeInterval?
+    /// When the turn at work right now began, whose time comes on top of ``workedSeconds``. Nil
+    /// while none is.
+    public var turnStartedAt: Date?
+
     /// The pull requests the conversation opened, oldest first, as its server last heard from
     /// GitHub. Nil from a server that does not follow them (opencode, a tailscode-server before
     /// 1.61) and for a chat that opened none.
@@ -193,7 +201,9 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         pullRequests: [PullRequest]? = nil,
         askedBy: PeerAskedBy? = nil,
         ranUltracode: Bool? = nil,
-        asks: AskedQuestion? = nil
+        asks: AskedQuestion? = nil,
+        workedSeconds: TimeInterval? = nil,
+        turnStartedAt: Date? = nil
     ) {
         self.id = id
         self.agentType = agentType
@@ -226,6 +236,15 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         self.askedBy = askedBy
         self.ranUltracode = ranUltracode
         self.asks = asks
+        self.workedSeconds = workedSeconds
+        self.turnStartedAt = turnStartedAt
+    }
+
+    /// How long the agent has worked in the conversation altogether as of `now`, the turn at work
+    /// included. Nil where nobody has counted.
+    public func timeWorked(asOf now: Date = Date()) -> TimeInterval? {
+        guard let workedSeconds else { return nil }
+        return workedSeconds + (turnStartedAt.map { max(0, now.timeIntervalSince($0)) } ?? 0)
     }
 
     /// Whether the server reports this person's marks at all. A listing that says `false` for a

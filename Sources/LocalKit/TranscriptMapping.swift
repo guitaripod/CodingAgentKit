@@ -193,7 +193,8 @@ extension TranscriptKit.TranscriptRow {
             createdAt: createdAt, updatedAt: updatedAt, isActive: active, model: model.modelID,
             modelProviderID: model.providerID, reasoningEffort: effort.unlessEmpty,
             activeAgents: agents, agentTask: agentTask, lastWords: lastWords.unlessEmpty,
-            turnOpen: turnOpen, asks: asks.map { AskedQuestion(id: $0.id, text: $0.text) })
+            turnOpen: turnOpen, asks: asks.map { AskedQuestion(id: $0.id, text: $0.text) },
+            workedSeconds: workedSeconds, turnStartedAt: turnStartedAt)
     }
 }
 
