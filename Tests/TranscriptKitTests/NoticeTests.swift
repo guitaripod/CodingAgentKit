@@ -209,4 +209,63 @@ struct NoticeTests {
             notedJSON?["notice"] as? [String: String]
                 == ["work": "command", "outcome": "completed", "title": "x"])
     }
+
+    private func answered(_ words: String, uuid: String) -> String {
+        line([
+            "type": "assistant", "uuid": uuid, "timestamp": "2026-11-16T09:01:00.000Z",
+            "message": ["role": "assistant", "content": [["type": "text", "text": words]]],
+        ])
+    }
+
+    private func meta(_ content: Any, origin: [String: Any]? = nil) -> String {
+        var object: [String: Any] = [
+            "type": "user", "uuid": "m1", "isMeta": true, "timestamp": "2026-11-16T09:02:00.000Z",
+            "message": ["role": "user", "content": content],
+        ]
+        object["origin"] = origin
+        return line(object)
+    }
+
+    @Test("A message from another chat stands between the answer before it and the one after")
+    func anotherChatWakes() {
+        let messages = fold([
+            asked("how is it going"), answered("The whole answer.", uuid: "a1"),
+            meta(
+                "Another Claude session sent a message:\n<cross-session-message>…",
+                origin: ["kind": "peer", "name": "Marketing imagery"]),
+            answered("Noted.", uuid: "a2"),
+        ])
+
+        #expect(messages.map(\.role) == [.user, .assistant, .user, .assistant])
+        #expect(words(messages[1]) == "The whole answer.")
+        #expect(messages[2].notice == Notice(work: .agent, outcome: .completed, title: "Marketing imagery"))
+        #expect(words(messages[3]) == "Noted.")
+    }
+
+    @Test("A stop hook that sends the agent back leaves the answer it had given whole")
+    func aStopHookWakes() {
+        let bare = "Stop hook feedback:\nYou ended the turn offering work."
+        let named: [[String: Any]] = [
+            ["type": "text", "text": "Stop hook feedback:\n[/home/me/hooks/follow-through.sh --now]: Go on."]
+        ]
+        for (content, title) in [(bare as Any, "Stop hook"), (named as Any, "follow-through.sh")] {
+            let messages = fold([
+                asked("why 44"), answered("Because.", uuid: "a1"), meta(content),
+                answered("Done.", uuid: "a2"),
+            ])
+            #expect(messages.map(\.role) == [.user, .assistant, .user, .assistant])
+            #expect(messages[2].notice == Notice(work: .command, outcome: .completed, title: title))
+        }
+    }
+
+    @Test("Every other line the CLI keeps to itself stays out, and cuts nothing")
+    func otherMetaLinesStayOut() {
+        let messages = fold([
+            asked("one"), answered("First half.", uuid: "a1"),
+            meta("<local-command-caveat>…</local-command-caveat>"), answered("Second half.", uuid: "a2"),
+        ])
+
+        #expect(messages.map(\.role) == [.user, .assistant])
+        #expect(messages[1].parts.count == 2)
+    }
 }

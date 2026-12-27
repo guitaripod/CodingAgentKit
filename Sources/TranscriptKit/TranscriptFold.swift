@@ -182,6 +182,10 @@ public struct TranscriptFold: Sendable {
             goal = status
             return
         }
+        if let wake = wake(in: line) {
+            ingestWake(wake, line: line, changed: &changed)
+            return
+        }
         guard line["isMeta"] as? Bool != true,
             includeSidechain || line["isSidechain"] as? Bool != true,
             let type = line["type"] as? String,
@@ -584,20 +588,12 @@ public struct TranscriptFold: Sendable {
     /// is read from its own sentence.
     private func notice(in content: String) -> Notice? {
         guard let notification = TranscriptParser.taskNotification(content) else { return nil }
-        let summary = notification.summary?.split(separator: "\n").first.map(String.init) ?? ""
         let launcher =
             notification.toolUseID.flatMap(call(for:))
             ?? notification.taskIDs.lazy.compactMap { self.taskLaunches[$0] }
                 .compactMap(self.call(for:)).first
-        let work: Notice.Work
-        if let launcher {
-            work = launcher.name == "Bash" ? .command : .agent
-        } else {
-            work = summary.lowercased().contains("command") ? .command : .agent
-        }
-        let title = Self.quoted(in: summary) ?? Self.described(by: launcher) ?? summary
-        guard !title.isEmpty else { return nil }
-        return Notice(work: work, outcome: notification.status, title: title)
+        return HarnessWake.work(
+            summary: notification.summary, outcome: notification.status, launcher: launcher)?.notice
     }
 
     private func call(for toolID: String) -> ToolCall? {
@@ -607,26 +603,6 @@ public struct TranscriptFold: Sendable {
             case .tool(let call) = parts[location.partIndex]
         else { return nil }
         return call
-    }
-
-    /// The name the harness put in quotes in its sentence, which is the work's own description.
-    private static func quoted(in sentence: String) -> String? {
-        guard let open = sentence.firstIndex(of: "\""), let close = sentence.lastIndex(of: "\""),
-            open < close
-        else { return nil }
-        let name = sentence[sentence.index(after: open)..<close]
-            .trimmingCharacters(in: .whitespaces)
-        return name.isEmpty ? nil : name
-    }
-
-    /// The description a launching call was given, when the sentence names nothing.
-    private static func described(by call: ToolCall?) -> String? {
-        guard let call, let data = call.input.data(using: .utf8),
-            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let said = object["description"] as? String
-        else { return nil }
-        let name = said.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty ? nil : name
     }
 
     /// The report in a line the harness queued for a turn that was still running. Work that ends
@@ -656,6 +632,29 @@ public struct TranscriptFold: Sendable {
         else { return nil }
         let words = attachment["prompt"] as? String ?? TranscriptParser.flatten(attachment["prompt"])
         return TranscriptParser.typedText(words)
+    }
+
+    /// What set the agent going again in a line the CLI keeps to itself: another chat's message or
+    /// a stop hook's. Both stand behind an answer that is already whole.
+    private func wake(in line: [String: Any]) -> HarnessWake? {
+        guard line["isMeta"] as? Bool == true, line["type"] as? String == "user",
+            includeSidechain || line["isSidechain"] as? Bool != true
+        else { return nil }
+        if let chat = HarnessWake.chat(origin: line["origin"]) { return chat }
+        let content = (line["message"] as? [String: Any])?["content"]
+        return HarnessWake.hook(feedback: TranscriptParser.flatten(content))
+    }
+
+    private mutating func ingestWake(
+        _ wake: HarnessWake, line: [String: Any], changed: inout Set<String>
+    ) {
+        let uuid = line["uuid"] as? String ?? UUID().uuidString
+        let stamp =
+            (line["timestamp"] as? String).flatMap(TranscriptParser.parseTimestamp) ?? Date()
+        openCompactionIndex = nil
+        flushTurn()
+        place(wake.message(id: uuid, at: stamp))
+        changed.insert(uuid)
     }
 
     private mutating func ingestPrompt(

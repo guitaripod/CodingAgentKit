@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.118.0
+
+### Added
+- `HarnessWake` in `TranscriptKit`: what set an agent going again when nobody typed (background work that ended, another chat's message, a stop hook), as the sentence and the `Notice` it is in the conversation. A server that streams a turn and the reader of its transcript say it in the same words.
+
+### Fixed
+- The transcript reader folded the reply to another chat's message, and the one to a stop hook, into the answer before it, because Claude Code marks both lines as its own and they were skipped. Each now stands between the two answers with a `Notice`, as a background job's report does.
+
 ## 0.117.0
 
 ### Added
