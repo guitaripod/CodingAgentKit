@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.115.0
+
+### Changed
+- `AgentConversation.cancelCurrentTurn()` shows the turn stopped from the press. The word that a turn ended comes down the event stream behind everything the turn said, seconds later on a phone's link; every state now reads idle, with nothing left to approve, until the server confirms it. A stop that is refused or never arrives throws and puts the turn back.
+- A message sent while a stop is out waits for it, so it can never be the turn that is stopped, and a prompt taken back on its way is stopped when it lands after all.
+- `BridgeBackend.abort` gives each attempt a few seconds and dials a fresh connection for the next, where a connection the phone's sleep had killed used to hold a stop for half a minute. A bridge with nothing left to stop is no error any more.
+
+### Added
+- `cancelCurrentTurn(keepingPeers:)`, which leaves the runs the turn started on other models going.
+- `HTTPClient.sendUrgently(_:attempts:)`, for a request somebody is waiting on that is safe to repeat.
+
 ## 0.114.1
 
 ### Fixed

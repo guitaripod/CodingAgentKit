@@ -81,6 +81,10 @@ public actor AgentConversation {
     private var enqueued: [String: Bool] = [:]
     private var enqueuedOrder: [String] = []
     private var enqueuesInFlight: [String: Task<EnqueueResult, Error>] = [:]
+    /// The stop a person asked for and the server has not yet been seen to carry out.
+    private var pendingStop: PendingStop?
+    /// When a prompt last left without an answer, so nobody can say whether the server has it.
+    private var promptLostAt: Date?
 
     private var streamTask: Task<Void, Never>?
     private var persistTask: Task<Void, Never>?
@@ -152,20 +156,21 @@ public actor AgentConversation {
     public var state: ConversationState {
         let transcript = reducer.snapshot
         let boundary = revert.flatMap { Self.revertBoundary(of: $0, in: transcript) }
+        let stopped = pendingStop != nil
         return ConversationState(
             messages: boundary.map { Array(transcript[..<$0]) } ?? transcript,
-            status: status,
-            pendingPermissions: pendingPermissions,
-            pendingQuestions: openQuestions,
+            status: stopped ? .idle : status,
+            pendingPermissions: stopped ? [] : pendingPermissions,
+            pendingQuestions: stopped ? [] : openQuestions,
             lastFailure: lastFailure,
             connection: connection,
             hasLoadedTranscript: loadedTranscript,
             goal: goal,
-            compaction: compaction,
+            compaction: stopped && backend.capabilities.compactionRunsAsTurn ? nil : compaction,
             interruption: interruption,
             connectionChangedAt: connectionChangedAt,
             backgroundWork: backgroundWork,
-            retry: retry,
+            retry: stopped ? nil : retry,
             revert: revert,
             revertedMessages: boundary.map { Array(transcript[$0...]) } ?? [],
             canRevert: servedCanRevert ?? backend.capabilities.supportsRevert,
@@ -289,13 +294,21 @@ public actor AgentConversation {
         attachments: [PromptAttachment] = [],
         peers: [PeerRosterEntry]? = nil
     ) async throws {
+        await letTheStopArrive()
         lastFailure = nil
         forgetFinishedCompaction()
-        try await backend.send(
-            SendPrompt(
-                text: text, model: model, reasoningEffort: reasoningEffort, agent: agent,
-                attachments: attachments, peers: peers),
-            to: sessionID)
+        do {
+            try await backend.send(
+                SendPrompt(
+                    text: text, model: model, reasoningEffort: reasoningEffort, agent: agent,
+                    attachments: attachments, peers: peers),
+                to: sessionID)
+        } catch {
+            if Self.leavesDeliveryUnknown(error) { promptLostAt = now() }
+            throw error
+        }
+        promptLostAt = nil
+        pendingStop = nil
         // prompt_async returns before the turn streams. Mark busy so a dead event stream still
         // trips the stale-turn refresh (which re-reads the transcript) instead of sitting idle
         // forever while the server works.
@@ -480,8 +493,117 @@ public actor AgentConversation {
         emit()
     }
 
-    public func cancelCurrentTurn() async throws {
-        try await backend.abort(sessionID: sessionID)
+    /// Stops the turn that is running, and shows it stopped from the press.
+    ///
+    /// The word that a turn has ended comes down the event stream behind everything the turn said,
+    /// which on a phone's link is seconds after the server ended it. So the stop is this
+    /// conversation's to say first: every ``state`` reads idle, with nothing left to approve, until
+    /// the server confirms it. A stop the server refuses, or that never reaches it, throws and puts
+    /// the turn back on screen as it stands. A message sent meanwhile waits for the stop to arrive,
+    /// so it can never be the turn that is stopped.
+    ///
+    /// Asking again while a stop is out shares its answer. With `keepingPeers` the runs the turn
+    /// started on other models go on (``PeerHostingBackend``); a backend that hosts none stops the
+    /// turn the ordinary way.
+    public func cancelCurrentTurn(keepingPeers: Bool = false) async throws {
+        if let pendingStop, !pendingStop.answered { return try await pendingStop.request.value }
+        let backend = backend
+        let sessionID = sessionID
+        let promptMayStillLand = promptLostAt.map {
+            now().timeIntervalSince($0) < Self.lostPromptWindow
+        } ?? false
+        let request = Task { try await Self.requestStop(backend, sessionID, keepingPeers: keepingPeers) }
+        let asked = PendingStop(request: request)
+        pendingStop = asked
+        emit()
+        do {
+            try await request.value
+        } catch {
+            if pendingStop?.id == asked.id {
+                pendingStop = nil
+                emit()
+            }
+            throw error
+        }
+        guard pendingStop?.id == asked.id else { return }
+        pendingStop?.answered = true
+        if status != .running, !promptMayStillLand {
+            pendingStop = nil
+            emit()
+            return
+        }
+        Task { [weak self] in
+            if promptMayStillLand { await self?.stopThePromptIfItLands(asked.id) }
+            try? await Task.sleep(for: Self.stopConfirmation)
+            await self?.settleUnconfirmedStop(asked.id)
+        }
+    }
+
+    /// One stop asked of the server, from the press until the server is seen to be idle.
+    private struct PendingStop {
+        let id = UUID()
+        let request: Task<Void, Error>
+        var answered = false
+        /// A newer prompt is on its way, and the turn it opens is not the one that was stopped.
+        var superseded = false
+    }
+
+    private static func requestStop(
+        _ backend: any CodingAgentBackend, _ sessionID: String, keepingPeers: Bool
+    ) async throws {
+        if keepingPeers, let hosting = backend as? any PeerHostingBackend {
+            try await hosting.abortKeepingPeers(sessionID: sessionID)
+        } else {
+            try await backend.abort(sessionID: sessionID)
+        }
+    }
+
+    /// How long a stop the server accepted is shown before the server is asked whether it happened.
+    /// Longer than a bridge gives a turn that will not close before it ends its process.
+    private static let stopConfirmation: Duration = .seconds(9)
+    private static let lostPromptWindow: TimeInterval = 30
+    private static let lostPromptChecks: [Duration] = [
+        .milliseconds(250), .milliseconds(750), .milliseconds(1500),
+    ]
+
+    private static func leavesDeliveryUnknown(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        guard case AgentError.connection = error else { return false }
+        return true
+    }
+
+    /// Holds a new prompt until a stop that is still on its way has been answered, whatever the
+    /// answer, so the two cannot change places on the road.
+    private func letTheStopArrive() async {
+        guard let pendingStop else { return }
+        self.pendingStop?.superseded = true
+        guard !pendingStop.answered else { return }
+        _ = await pendingStop.request.result
+    }
+
+    /// A prompt taken back on its way may still reach the server after the stop did, and would then
+    /// run to its end with nobody expecting it. The server is asked a few times, and the turn it
+    /// opened is stopped as well.
+    private func stopThePromptIfItLands(_ id: UUID) async {
+        for pause in Self.lostPromptChecks {
+            try? await Task.sleep(for: pause)
+            guard pendingStop?.id == id, pendingStop?.superseded == false else { return }
+            guard (try? await backend.revision(for: sessionID))?.running == true else { continue }
+            guard pendingStop?.id == id, pendingStop?.superseded == false else { return }
+            try? await backend.abort(sessionID: sessionID)
+            return
+        }
+    }
+
+    /// The server took the stop and nothing has said the turn ended: the word was lost, or the turn
+    /// goes on. The server's own account is read before the claim is let go, so a turn that did end
+    /// is never shown running again on the way.
+    private func settleUnconfirmedStop(_ id: UUID) async {
+        guard pendingStop?.id == id else { return }
+        await refreshQuietly(generation: generation)
+        guard pendingStop?.id == id else { return }
+        pendingStop = nil
+        emit()
     }
 
     /// Hands a prompt to the server's queue. With nothing running it starts at once, as a
@@ -510,6 +632,8 @@ public actor AgentConversation {
             return EnqueueResult(started: started, queue: queueSnapshot)
         }
         if let pending = enqueuesInFlight[id] { return try await pending.value }
+        pendingStop?.superseded = true
+        let standing = pendingStop.flatMap { $0.answered ? nil : $0.request }
         let backend = backend
         let sessionID = sessionID
         let request = EnqueuePrompt(
@@ -517,7 +641,10 @@ public actor AgentConversation {
             prompt: SendPrompt(
                 text: text, model: model, reasoningEffort: reasoningEffort, agent: agent,
                 attachments: attachments))
-        let task = Task { try await backend.enqueue(sessionID: sessionID, prompt: request) }
+        let task = Task {
+            _ = await standing?.result
+            return try await backend.enqueue(sessionID: sessionID, prompt: request)
+        }
         enqueuesInFlight[id] = task
         let heard = queueEventCount
         defer { enqueuesInFlight[id] = nil }
@@ -544,6 +671,7 @@ public actor AgentConversation {
         if result.started {
             lastFailure = nil
             forgetFinishedCompaction()
+            pendingStop = nil
             status = .running
             if let standing = revert { commitRevert(at: standing.messageID) }
         }
@@ -1379,6 +1507,7 @@ public actor AgentConversation {
         case .status(let value):
             status = value
             retry = nil
+            if value != .running, pendingStop?.answered == true { pendingStop = nil }
             if value == .idle || value == .stable {
                 settleCompactionAgainstTurnEnd()
                 persist()

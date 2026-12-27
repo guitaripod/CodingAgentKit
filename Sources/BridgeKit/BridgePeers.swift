@@ -30,7 +30,8 @@ extension BridgeBackend: PeerHostingBackend {
     }
 
     public func abortKeepingPeers(sessionID: String) async throws {
-        _ = try await http.send(
+        try await stopTurn(
+            sessionID,
             builder.request(.post, "/sessions/\(sessionID)/abort", query: [URLQueryItem(name: "peers", value: "keep")]))
     }
 }

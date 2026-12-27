@@ -184,7 +184,21 @@ public struct BridgeBackend: CodingAgentBackend {
     }
 
     public func abort(sessionID: String) async throws {
-        _ = try await http.send(builder.request(.post, "/sessions/\(sessionID)/abort"))
+        try await stopTurn(sessionID, builder.request(.post, "/sessions/\(sessionID)/abort"))
+    }
+
+    /// Asks for a stop until the bridge has heard it. A bridge with nothing to stop answers 409,
+    /// which is what the press wanted when the turn has just ended or an earlier attempt already
+    /// ended it, and a refusal only when the session's turn is running somewhere the bridge cannot
+    /// reach.
+    func stopTurn(_ sessionID: String, _ request: URLRequest) async throws {
+        do {
+            _ = try await http.sendUrgently(request)
+        } catch let error as AgentError {
+            guard case .http(status: 409, _) = error,
+                let reading = try? await revision(for: sessionID), reading.running == false
+            else { throw error }
+        }
     }
 
     /// The bridge refuses with a sentence in the body when there is nothing it can end, and a

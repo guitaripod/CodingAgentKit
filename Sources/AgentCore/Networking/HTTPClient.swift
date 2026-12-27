@@ -60,6 +60,72 @@ public struct HTTPClient: Sendable {
         return data
     }
 
+    /// How long each attempt of ``sendUrgently(_:attempts:)`` is given.
+    public static let urgentAttempts: [Duration] = [.seconds(2), .seconds(3), .seconds(5)]
+
+    /// Sends a request a person is waiting on and that is safe to repeat, such as a stop.
+    ///
+    /// A pooled connection a phone's sleep or a change of network killed looks alive until its
+    /// request times out, half a minute later. So the first attempt takes the pool's warm connection
+    /// and is given up on early, and each one after it dials a connection of its own. An answer of
+    /// any status ends it; only silence and a broken transport are tried again.
+    @discardableResult
+    public func sendUrgently(
+        _ request: URLRequest, attempts: [Duration] = HTTPClient.urgentAttempts
+    ) async throws -> Data {
+        var failure: Error = AgentError.connection("No answer")
+        for (index, patience) in attempts.enumerated() {
+            try Task.checkCancellation()
+            do {
+                return try await attempt(request, within: patience, onAFreshConnection: index > 0)
+            } catch let error as AgentError {
+                guard case .connection = error else { throw error }
+                failure = error
+                guard index < attempts.count - 1 else { break }
+                try await Task.sleep(for: Self.urgentPause)
+            }
+        }
+        throw failure
+    }
+
+    private static let urgentPause: Duration = .milliseconds(150)
+
+    /// One attempt, ended by its own clock as well as the transport's: a session that waits for
+    /// connectivity, or for a free slot in its pool, does not count that wait against the request.
+    private func attempt(
+        _ request: URLRequest, within patience: Duration, onAFreshConnection fresh: Bool
+    ) async throws -> Data {
+        let own = fresh ? URLSession(configuration: urgentConfiguration(patience)) : nil
+        defer { own?.finishTasksAndInvalidate() }
+        let session = own ?? self.session
+        return try await withThrowingTaskGroup(of: Data.self) { group in
+            group.addTask {
+                let (data, http) = try await exchange(request, timeout: patience, over: session)
+                guard (200..<300).contains(http.statusCode) else {
+                    throw AgentError.http(
+                        status: http.statusCode, body: String(data: data, encoding: .utf8) ?? "")
+                }
+                return data
+            }
+            group.addTask {
+                try await Task.sleep(for: patience)
+                throw AgentError.transport(URLError(.timedOut))
+            }
+            defer { group.cancelAll() }
+            return try await group.next() ?? Data()
+        }
+    }
+
+    private func urgentConfiguration(_ patience: Duration) -> URLSessionConfiguration {
+        let configuration = session.configuration
+        configuration.timeoutIntervalForRequest = patience.timeInterval
+        configuration.timeoutIntervalForResource = patience.timeInterval
+        #if !canImport(FoundationNetworking)
+            configuration.waitsForConnectivity = false
+        #endif
+        return configuration
+    }
+
     /// A read whose answer may be tens of megabytes: a transcript with the pictures its tools read
     /// inside it. On Apple platforms the body is received into a file and read mapped, because a
     /// body gathered in memory by `URLSession` cost a phone more than five times its size while it
@@ -144,9 +210,10 @@ public struct HTTPClient: Sendable {
         return RawResponse(status: http.statusCode, headers: headers, data: data)
     }
 
-    private func exchange(_ request: URLRequest, timeout: Duration) async throws
-        -> (Data, HTTPURLResponse)
-    {
+    private func exchange(
+        _ request: URLRequest, timeout: Duration, over chosen: URLSession? = nil
+    ) async throws -> (Data, HTTPURLResponse) {
+        let session = chosen ?? self.session
         logger.debug("→ \(request.httpMethod ?? "GET") \(request.url?.absoluteString ?? "?")")
         let data: Data
         let response: URLResponse
