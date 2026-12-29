@@ -697,11 +697,25 @@ public struct UsageQuota: Sendable, Hashable, Codable {
         /// ``fraction`` already reads `1` for a refusal; this is what tells that refusal apart from
         /// a reading rounded up to a whole 100 %.
         public var refused: Bool?
+        /// What the turns this machine's own transcripts hold would have cost at list prices since
+        /// the window opened, where the server counts it. It is one machine's part of the account's
+        /// spend: only the sum over every machine that works on the account, against ``fraction``,
+        /// says what the whole window is worth.
+        public var spentUSD: Double?
+        /// The moment ``spentUSD`` is counted from: where the window opened, or was reset early.
+        public var spentSince: Date?
+        /// What the whole window is worth at list prices, once somebody has worked it out. A server
+        /// never sends it; whoever folds the machines' readings together fills it in.
+        public var worthUSD: Double?
+        /// How many of the account's full weeks a full one of this window is, 1 for the week itself.
+        /// Filled in with ``worthUSD``, by the same hand.
+        public var weeks: Double?
 
         public init(
             key: String, label: String, fraction: Double, resetsAt: Date?, trustedReset: Bool,
             usedUSD: Double? = nil, limitUSD: Double? = nil, currency: String? = nil,
-            startsAt: Date? = nil, refused: Bool? = nil
+            startsAt: Date? = nil, refused: Bool? = nil, spentUSD: Double? = nil,
+            spentSince: Date? = nil, worthUSD: Double? = nil, weeks: Double? = nil
         ) {
             self.key = key
             self.label = label
@@ -713,6 +727,10 @@ public struct UsageQuota: Sendable, Hashable, Codable {
             self.limitUSD = limitUSD
             self.currency = currency
             self.refused = refused
+            self.spentUSD = spentUSD
+            self.spentSince = spentSince
+            self.worthUSD = worthUSD
+            self.weeks = weeks
         }
 
         /// The ISO code of the money `usedUSD`/`limitUSD` carry, when it is not USD — a prepaid
@@ -750,11 +768,32 @@ public struct UsageQuota: Sendable, Hashable, Codable {
     /// The usage route's schema, so a client can tell a reading that carries account identity and
     /// exact windows from one written by an older bridge.
     public var schema: Int?
+    /// Which machine's transcripts the money was counted from, the same words however the machine is
+    /// reached, so a server a person added under two addresses is added up once.
+    public var spentBy: String?
+    /// What that machine spent and when, where it could not read the plan just now and so cannot say
+    /// what falls in which window.
+    public var spend: [Spend]?
+
+    /// One model's spend at list prices over the last days.
+    public struct Spend: Sendable, Hashable, Codable {
+        public var model: String
+        /// Seconds since 1970, each beside its part of ``usd``.
+        public var at: [Int]
+        public var usd: [Double]
+
+        public init(model: String, at: [Int], usd: [Double]) {
+            self.model = model
+            self.at = at
+            self.usd = usd
+        }
+    }
 
     public init(
         providerName: String, subtitle: String, source: String, live: Bool,
         gauges: [Gauge], details: [Detail], error: String? = nil,
-        errorCode: String? = nil, accountID: String? = nil, schema: Int? = nil
+        errorCode: String? = nil, accountID: String? = nil, schema: Int? = nil,
+        spentBy: String? = nil, spend: [Spend]? = nil
     ) {
         self.providerName = providerName
         self.subtitle = subtitle
@@ -766,6 +805,8 @@ public struct UsageQuota: Sendable, Hashable, Codable {
         self.errorCode = errorCode
         self.accountID = accountID
         self.schema = schema
+        self.spentBy = spentBy
+        self.spend = spend
     }
 }
 

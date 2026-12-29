@@ -692,13 +692,13 @@ public struct BridgeBackend: CodingAgentBackend {
                     key: $0.key, label: $0.label, fraction: $0.fraction,
                     resetsAt: $0.resetsAt, trustedReset: $0.trustedReset,
                     usedUSD: $0.usedUSD, limitUSD: $0.limitUSD, startsAt: $0.startsAt,
-                    refused: $0.refused)
+                    refused: $0.refused, spentUSD: $0.spentUSD, spentSince: $0.spentSince)
             },
             details: snapshot.details.map { UsageQuota.Detail(key: $0.key, value: $0.value) },
             error: snapshot.error,
             errorCode: snapshot.errorCode,
             accountID: snapshot.accountID,
-            schema: snapshot.schema)
+            schema: snapshot.schema, spentBy: snapshot.spentBy, spend: snapshot.spend)
     }
 
     /// Every other provider this machine holds an account for, one bridge route each. Older
@@ -721,13 +721,13 @@ public struct BridgeBackend: CodingAgentBackend {
                             key: $0.key, label: $0.label, fraction: $0.fraction,
                             resetsAt: $0.resetsAt, trustedReset: $0.trustedReset,
                             usedUSD: $0.usedUSD, limitUSD: $0.limitUSD, startsAt: $0.startsAt,
-                            refused: $0.refused)
+                            refused: $0.refused, spentUSD: $0.spentUSD, spentSince: $0.spentSince)
                     },
                     details: snapshot.details.map { UsageQuota.Detail(key: $0.key, value: $0.value) },
                     error: snapshot.error,
                     errorCode: snapshot.errorCode,
                     accountID: snapshot.accountID,
-                    schema: snapshot.schema))
+                    schema: snapshot.schema, spentBy: snapshot.spentBy, spend: snapshot.spend))
         }
         return quotas
     }
@@ -766,6 +766,8 @@ struct BRUsage: Decodable {
         let usedUSD: Double?
         let limitUSD: Double?
         let refused: Bool?
+        let spentUSD: Double?
+        let spentSince: Date?
     }
     struct Detail: Decodable {
         let key: String
@@ -781,6 +783,8 @@ struct BRUsage: Decodable {
     let errorCode: String?
     let accountID: String?
     let schema: Int?
+    let spentBy: String?
+    let spend: [UsageQuota.Spend]?
 }
 
 enum BridgeCoding {
