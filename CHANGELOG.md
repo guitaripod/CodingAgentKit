@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.121.0
+
+### Added
+- A message can be spoken to a model other than the conversation's own: `PeerRosterEntry.speaks`. That model answers in the conversation itself, and `ChatMessage.speaker` (`ChatSpeaker`) says whose words an answer is, `ChatMessage.addressed` whom the person spoke to. `ChatMessage.handsFloorOver` tells the note between two models from a report of finished work, and `PeerRun.speaks` tells such a run from one that works beside the conversation. `AgentCapabilities.supportsGuests` says whether a server takes one, which tailscode-server does from 1.103.0.
+
 ## 0.120.0
 
 ### Added
