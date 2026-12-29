@@ -847,6 +847,9 @@ struct BRSummary: Decodable {
     /// How long the agent has worked in it, from a bridge that counts (1.92.0).
     let workedSeconds: Double?
     let turnStartedAt: Date?
+    /// The project a chat with no folder worked in, from a bridge that works it out (1.101.0).
+    let workedIn: BRLenient<WorkedPlace>?
+    let projectIcon: String?
 
     func session(agentType: AgentType) -> AgentSession {
         let named = BridgeModelName.split(model)
@@ -866,6 +869,7 @@ struct BRSummary: Decodable {
             expertID: (expert?.isEmpty ?? true) ? nil : expert, isImported: imported,
             pullRequests: pullRequests.map { $0.compactMap(\.value) }.flatMap { $0.isEmpty ? nil : $0 },
             askedBy: askedBy?.value, ranUltracode: ultracode, asks: asks?.value,
+            workedIn: workedIn?.value, projectIcon: projectIcon,
             workedSeconds: workedSeconds, turnStartedAt: turnStartedAt)
     }
 }
@@ -1703,6 +1707,17 @@ extension BridgeBackend: WorkObservingBackend {
         } catch let error as AgentError {
             if case .http(let status, _) = error, status == 404 || status == 400 { return nil }
             throw error
+        }
+    }
+}
+
+extension BridgeBackend: ProjectIconBackend {
+    public func projectIcon(_ id: String) async throws -> Data? {
+        guard !id.isEmpty, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
+        do {
+            return try await http.send(builder.request(.get, "/projects/icon/\(id)"))
+        } catch AgentError.http(let status, _) where status == 404 {
+            return nil
         }
     }
 }

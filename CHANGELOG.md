@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.119.0
+
+### Added
+- `AgentSession.workedIn` (`WorkedPlace`): the project a chat with no folder of its own turned out to be about, which tailscode-server reads from what the agent did from 1.101.0. `directory` still says where the chat runs.
+- `AgentSession.projectIcon` and `ProjectIconBackend`: the id of the project's own icon and the call that fetches it.
+
 ## 0.118.0
 
 ### Added

@@ -135,6 +135,11 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
     /// running between turns also make true. Nil from a server that does not say (opencode,
     /// omp-bridge, a tailscode-server listing before it), where ``isActive`` is all there is.
     public var turnOpen: Bool?
+    /// The project a conversation started with no folder turned out to be about, from a server that
+    /// works it out (tailscode-server 1.101). ``directory`` stays what the conversation is resumed in.
+    public var workedIn: WorkedPlace?
+    /// The icon of the project the conversation is in, by the id ``ProjectIconBackend`` answers to.
+    public var projectIcon: String?
     /// How long the agent has worked in the conversation, in seconds: every turn that is over, added
     /// together, and none of the time between them. Nil from a server that does not count it
     /// (opencode, a tailscode-server before 1.92) and until it has.
@@ -202,6 +207,7 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         askedBy: PeerAskedBy? = nil,
         ranUltracode: Bool? = nil,
         asks: AskedQuestion? = nil,
+        workedIn: WorkedPlace? = nil, projectIcon: String? = nil,
         workedSeconds: TimeInterval? = nil,
         turnStartedAt: Date? = nil
     ) {
@@ -236,6 +242,8 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         self.askedBy = askedBy
         self.ranUltracode = ranUltracode
         self.asks = asks
+        self.workedIn = workedIn
+        self.projectIcon = projectIcon
         self.workedSeconds = workedSeconds
         self.turnStartedAt = turnStartedAt
     }

@@ -365,6 +365,17 @@ import Testing
         #expect(empty.session(agentType: .claudeCode).lastWords == nil)
     }
 
+    @Test func aSummaryCarriesTheProjectAChatWithNoFolderWorkedInAndOneItCannotReadIsNone() throws {
+        let placed = try decode(
+            BRSummary.self,
+            #"{"id":"s7","title":"t","workedIn":{"path":"/d/shop","name":"shop","others":2},"projectIcon":"ab12"}"#
+        ).session(agentType: .claudeCode)
+        #expect(placed.workedIn == WorkedPlace(path: "/d/shop", name: "shop", others: 2))
+        #expect(placed.projectIcon == "ab12" && placed.directory == nil)
+        let strange = try decode(BRSummary.self, #"{"id":"s8","title":"t","workedIn":{"path":7}}"#)
+        #expect(strange.session(agentType: .claudeCode).workedIn == nil)
+    }
+
     @Test func aSummaryCarriesTheQuestionAChatStoppedAtAndOneItCannotReadIsNone() throws {
         let asking = try decode(
             BRSummary.self,
