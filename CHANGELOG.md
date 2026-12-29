@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.122.0
+
+### Added
+- `AgentSession.pending` (`PendingWork`): the conversation's work was ended to free memory, since when, how much it held, and whether the server goes on with it by itself. `TurnInterruption.pending` says the same in the conversation. tailscode-server sends both from 1.104.0.
+- `TurnInterruption.resumed(at:)`.
+
 ## 0.121.0
 
 ### Added
