@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.123.0
+
+### Added
+- `ConversationState.catchUps`: how many times a read has brought the conversation up to date after it was opened, dialled again, or lost its place in the stream. Words that come with a new count were written while nobody was watching; words that come between two counts came down the stream. A client that writes an answer out a character at a time shows the first whole and writes the second.
+
 ## 0.122.0
 
 ### Added
