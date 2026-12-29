@@ -131,6 +131,10 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
     /// waiting on the person with everything that finished. Nil when there is none, and from a
     /// server that does not say (opencode, a tailscode-server before 1.87).
     public var asks: AskedQuestion?
+    /// The conversation's work was ended to free memory and nobody has gone on with it yet. Nil once
+    /// it is at work again, and from a server that does not say (opencode, a tailscode-server
+    /// before 1.104).
+    public var pending: PendingWork?
     /// The conversation's own turn is open — narrower than ``isActive``, which agents or work left
     /// running between turns also make true. Nil from a server that does not say (opencode,
     /// omp-bridge, a tailscode-server listing before it), where ``isActive`` is all there is.
@@ -209,7 +213,8 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         asks: AskedQuestion? = nil,
         workedIn: WorkedPlace? = nil, projectIcon: String? = nil,
         workedSeconds: TimeInterval? = nil,
-        turnStartedAt: Date? = nil
+        turnStartedAt: Date? = nil,
+        pending: PendingWork? = nil
     ) {
         self.id = id
         self.agentType = agentType
@@ -246,6 +251,7 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         self.projectIcon = projectIcon
         self.workedSeconds = workedSeconds
         self.turnStartedAt = turnStartedAt
+        self.pending = pending
     }
 
     /// How long the agent has worked in the conversation altogether as of `now`, the turn at work

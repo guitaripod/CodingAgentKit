@@ -83,11 +83,14 @@ public struct TurnInterruption: Sendable, Hashable, Codable {
     /// does that will not carry a conversation on by itself while a cut-off turn is undecided. A server
     /// with no such hold leaves the price of waiting unsaid, because there is none to pay.
     public let holdsUnattendedWork: Bool
+    /// Set when the turn was cut off to free memory, with whether the server goes on by itself.
+    /// Nil for one that died with its machine or its server.
+    public let pending: PendingWork?
 
     public init(
         turnID: String, prompt: String, startedAt: Date, detectedAt: Date,
         progress: Progress = Progress(), queued: [String] = [], resumedAt: Date? = nil,
-        holdsUnattendedWork: Bool = true
+        holdsUnattendedWork: Bool = true, pending: PendingWork? = nil
     ) {
         self.turnID = turnID
         self.prompt = prompt
@@ -97,9 +100,17 @@ public struct TurnInterruption: Sendable, Hashable, Codable {
         self.queued = queued
         self.resumedAt = resumedAt
         self.holdsUnattendedWork = holdsUnattendedWork
+        self.pending = pending
     }
 
     public var isResumed: Bool { resumedAt != nil }
+
+    /// The same interruption once somebody has gone on with it.
+    public func resumed(at moment: Date) -> TurnInterruption {
+        TurnInterruption(
+            turnID: turnID, prompt: prompt, startedAt: startedAt, detectedAt: detectedAt, progress: progress,
+            queued: queued, resumedAt: moment, holdsUnattendedWork: holdsUnattendedWork, pending: pending)
+    }
 
     /// How long the turn had been running when the machine stopped.
     public var ranFor: TimeInterval { max(0, detectedAt.timeIntervalSince(startedAt)) }

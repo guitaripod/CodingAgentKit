@@ -859,6 +859,8 @@ struct BRSummary: Decodable {
     /// The project a chat with no folder worked in, from a bridge that works it out (1.101.0).
     let workedIn: BRLenient<WorkedPlace>?
     let projectIcon: String?
+    /// Work ended to free memory that goes on later, from a bridge that sets it aside (1.104.0).
+    let pending: BRLenient<PendingWork>?
 
     func session(agentType: AgentType) -> AgentSession {
         let named = BridgeModelName.split(model)
@@ -879,7 +881,7 @@ struct BRSummary: Decodable {
             pullRequests: pullRequests.map { $0.compactMap(\.value) }.flatMap { $0.isEmpty ? nil : $0 },
             askedBy: askedBy?.value, ranUltracode: ultracode, asks: asks?.value,
             workedIn: workedIn?.value, projectIcon: projectIcon,
-            workedSeconds: workedSeconds, turnStartedAt: turnStartedAt)
+            workedSeconds: workedSeconds, turnStartedAt: turnStartedAt, pending: pending?.value)
     }
 }
 
@@ -1063,12 +1065,22 @@ struct BRInterruption: Decodable {
     let progress: BRInterruptionProgress?
     let queued: [String]?
     let resumedAt: Date?
+    /// Why the turn was cut off, what it held and whether it goes on by itself, when a bridge cut
+    /// it off itself (1.104.0).
+    let cause: String?
+    let bytes: Int64?
+    let picksUp: Bool?
 
     var interruption: TurnInterruption {
         TurnInterruption(
             turnID: turnID, prompt: prompt, startedAt: startedAt, detectedAt: detectedAt,
             progress: progress?.progress ?? TurnInterruption.Progress(),
-            queued: queued ?? [], resumedAt: resumedAt)
+            queued: queued ?? [], resumedAt: resumedAt,
+            pending: cause.map {
+                PendingWork(
+                    since: detectedAt, reason: PendingWork.Reason(rawValue: $0) ?? .other, bytes: bytes,
+                    picksUp: picksUp ?? false)
+            })
     }
 }
 

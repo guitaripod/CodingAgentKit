@@ -306,6 +306,45 @@ import Testing
         #expect(revision.backgroundStalled == nil)
     }
 
+    /// A chat ended to free memory says so in the listing and in its interruption; an older bridge
+    /// says nothing, a reason this build has no name for is kept as one, and one it cannot read
+    /// costs the row nothing.
+    @Test func workEndedForMemoryIsPending() throws {
+        let row = try decode(
+            BRSummary.self,
+            #"{"id":"s1","title":"Hi","interrupted":true,"pending":{"since":"\#(Self.fixedTimestamp)","reason":"memory","bytes":15247170765,"picksUp":true}}"#
+        ).session(agentType: .claudeCode)
+        #expect(row.pending == PendingWork(since: Self.fixedDate, bytes: 15_247_170_765, picksUp: true))
+        #expect(!row.isWorking)
+
+        let later = try decode(
+            BRSummary.self,
+            #"{"id":"s2","title":"Hi","pending":{"since":"\#(Self.fixedTimestamp)","reason":"heat"}}"#
+        ).session(agentType: .claudeCode)
+        #expect(later.pending == PendingWork(since: Self.fixedDate, reason: .other, picksUp: false))
+
+        #expect(try decode(BRSummary.self, #"{"id":"s3","title":"Hi"}"#).session(agentType: .claudeCode).pending == nil)
+        #expect(
+            try decode(BRSummary.self, #"{"id":"s4","title":"Hi","pending":{"since":"soon"}}"#)
+                .session(agentType: .claudeCode).pending == nil)
+    }
+
+    @Test func anInterruptionSaysWhetherItGoesOnByItself() throws {
+        let times = #""startedAt":"\#(Self.fixedTimestamp)","detectedAt":"\#(Self.fixedTimestamp)""#
+        let freed = try decode(
+            BRInterruption.self,
+            #"{"turnID":"t1","prompt":"build it",\#(times),"cause":"memory","bytes":1024,"picksUp":true}"#
+        ).interruption
+        #expect(freed.pending == PendingWork(since: Self.fixedDate, bytes: 1024, picksUp: true))
+        let resumed = freed.resumed(at: Self.fixedDate)
+        #expect(resumed.isResumed && resumed.pending == freed.pending && resumed.prompt == "build it")
+
+        let crashed = try decode(
+            BRInterruption.self, #"{"turnID":"t1","prompt":"build it",\#(times)}"#
+        ).interruption
+        #expect(crashed.pending == nil)
+    }
+
     /// A hosted agent's model is named agent first ("opencode/anthropic/claude-opus-5-5"), and
     /// the model's own id may carry slashes; Claude's bare "opus" has nothing to split off.
     @Test func aHostedAgentsModelNameSplitsIntoAgentAndID() throws {

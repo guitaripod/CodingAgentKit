@@ -1054,10 +1054,7 @@ public actor AgentConversation {
         if case .answered(let cut) = await fetchInterruption() {
             interruption = cut
         } else if let cutOff, cutOff.resumedAt == nil {
-            interruption = TurnInterruption(
-                turnID: cutOff.turnID, prompt: cutOff.prompt, startedAt: cutOff.startedAt,
-                detectedAt: cutOff.detectedAt, progress: cutOff.progress, queued: cutOff.queued,
-                resumedAt: Date(), holdsUnattendedWork: cutOff.holdsUnattendedWork)
+            interruption = cutOff.resumed(at: Date())
         }
         emit()
     }
