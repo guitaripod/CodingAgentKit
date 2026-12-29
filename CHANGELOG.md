@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.124.0
+
+### Added
+- `ModelView`: a 3D model an agent made, as its server made it ready to be shown. It carries Blender's own picture of it, a copy to turn (`ModelFormat`, GLB or USDZ), and the camera, the lamps, the film, the size and the names of the parts, in metres with Y up, so a live view opens on the very picture the still shows. `modelView(for:format:again:)` asks tailscode-server for one from 1.105.0.
+- `ServerFile.revision(of:)`: which showing of a file a reference means, so an older answer keeps the model as it was.
+- `ClientFeatures.modelsByPath`: the app shows a 3D model whose path a reply names, which a server tells its agents.
+- `MockBackend(modelViews:)`, for a client's tests and films.
+
+### Changed
+- `MadeMedia` counts a 3D model a tool call wrote (Blender, USD, glTF, FBX, OBJ, STL, PLY) among what it made.
+
 ## 0.123.0
 
 ### Added
