@@ -239,6 +239,9 @@ extension ChatMessage {
     /// Whether this message is the server's note that work the agent left running has ended.
     /// Nobody typed it, and the agent takes a turn on it all the same, so wherever a prompt marks
     /// the line between one answer and the next, this does too.
+    ///
+    /// A guest handing the floor over is told the same way, so the line stands there too;
+    /// ``handsFloorOver`` tells the two apart.
     public var reportsWorkBack: Bool {
         parts.contains { part in
             guard case .note(let note) = part.kind, case .workFinished = note.subject else {
@@ -247,6 +250,10 @@ extension ChatMessage {
             return true
         }
     }
+
+    /// Whether this note only marks one model handing the conversation to another, which the two
+    /// answers either side of it already show.
+    public var handsFloorOver: Bool { speaker != nil && reportsWorkBack }
 }
 
 public struct ChatMessage: Identifiable, Sendable, Hashable, Codable {
@@ -280,6 +287,11 @@ public struct ChatMessage: Identifiable, Sendable, Hashable, Codable {
     /// The backend's own word for how the turn ended, verbatim and never translated here — a
     /// client that shows it shows what the server said.
     public var finishReason: String?
+    /// The model that said this, when it is a guest in the conversation and not the conversation's
+    /// own (``AgentCapabilities/supportsGuests``). On a note it is who handed the floor over.
+    public var speaker: ChatSpeaker?
+    /// The models the person spoke to with this message instead of the conversation's own.
+    public var addressed: [ChatSpeaker]?
 
     public init(
         id: String,
@@ -298,7 +310,9 @@ public struct ChatMessage: Identifiable, Sendable, Hashable, Codable {
         usage: MessageUsage? = nil,
         context: MessageUsage? = nil,
         duration: TimeInterval? = nil,
-        finishReason: String? = nil
+        finishReason: String? = nil,
+        speaker: ChatSpeaker? = nil,
+        addressed: [ChatSpeaker]? = nil
     ) {
         self.id = id
         self.role = role
@@ -317,6 +331,8 @@ public struct ChatMessage: Identifiable, Sendable, Hashable, Codable {
         self.context = context
         self.duration = duration
         self.finishReason = finishReason
+        self.speaker = speaker
+        self.addressed = addressed
     }
 
     public var text: String {

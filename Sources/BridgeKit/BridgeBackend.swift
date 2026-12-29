@@ -24,6 +24,7 @@ public struct BridgeBackend: CodingAgentBackend {
         value.transcriptCarriesSidecar = detailSupport.isSupported
         value.supportsPeers = peerSupport.isSupported
         value.supportsChatLinks = chatLinkSupport.isSupported
+        value.supportsGuests = guestSupport.isSupported
         value.transcriptReadsDifferences = tailSupport.isSupported
         value.supportsLiveEffort = effortSupport.isSupported
         value.supportsUploads = uploadSupport.isSupported
@@ -99,6 +100,8 @@ public struct BridgeBackend: CodingAgentBackend {
     let peerSupport: BridgeQueueSupport
     /// Whether this bridge takes a chat that is already there in a roster (`peers` 2).
     let chatLinkSupport: BridgeQueueSupport
+    /// Whether a message to this bridge may be spoken to another model (`peers` 3).
+    let guestSupport: BridgeQueueSupport
     /// Whether this bridge answers part of a session read (`tail`): the end of it, and what
     /// changed since the copy a client holds.
     let tailSupport: BridgeQueueSupport
@@ -130,6 +133,7 @@ public struct BridgeBackend: CodingAgentBackend {
         self.peerSupport = BridgeQueueRegistry.support(config: config, agentType: agentType, fact: "peers")
         self.chatLinkSupport = BridgeQueueRegistry.support(
             config: config, agentType: agentType, fact: "chat-links")
+        self.guestSupport = BridgeQueueRegistry.support(config: config, agentType: agentType, fact: "guests")
         self.tailSupport = BridgeQueueRegistry.support(config: config, agentType: agentType, fact: "tail")
         self.effortSupport = BridgeQueueRegistry.support(
             config: config, agentType: agentType, fact: "effort")
@@ -151,6 +155,7 @@ public struct BridgeBackend: CodingAgentBackend {
         detailSupport.record((status.detail ?? 0) >= 1)
         peerSupport.record((status.peers ?? 0) >= 1)
         chatLinkSupport.record((status.peers ?? 0) >= 2)
+        guestSupport.record((status.peers ?? 0) >= 3)
         tailSupport.record((status.tail ?? 0) >= 1)
         effortSupport.record((status.effort ?? 0) >= 1)
         uploadSupport.record((status.uploads ?? 0) >= 1)
@@ -1144,6 +1149,9 @@ struct BRMessage: Decodable {
     /// What the message is when nobody typed it: the harness reporting that work the agent left
     /// running has ended. A bridge that says so sends it beside the sentence it always sent.
     let notice: BRNotice?
+    /// Who said it, when that is a guest and not the conversation's own model.
+    let speaker: BRLenient<ChatSpeaker>?
+    let addressed: [BRLenient<ChatSpeaker>]?
 
     /// Duplicate part ids (the bridge assigns text parts the fixed id "text")
     /// get an index suffix so `messageID:partID` row identifiers stay unique. The
@@ -1154,7 +1162,7 @@ struct BRMessage: Decodable {
             return ChatMessage(
                 id: id, role: .system, agentType: agentType,
                 parts: [MessagePart(id: "\(id)/note", kind: .note(note))], createdAt: createdAt,
-                completedAt: createdAt)
+                completedAt: createdAt, speaker: speaker?.value)
         }
         var counts: [String: Int] = [:]
         let uniqueParts = parts.map { raw -> MessagePart in
@@ -1172,7 +1180,12 @@ struct BRMessage: Decodable {
             providerID: named.providerID, modelID: named.modelID,
             reasoningEffort: (effort?.isEmpty ?? true) ? nil : effort,
             totalTokens: tiers.map(\.total), usage: tiers, context: context?.usage,
-            duration: seconds)
+            duration: seconds, speaker: speaker?.value, addressed: spokenTo)
+    }
+
+    private var spokenTo: [ChatSpeaker]? {
+        let models = (addressed ?? []).compactMap(\.value)
+        return models.isEmpty ? nil : models
     }
 }
 

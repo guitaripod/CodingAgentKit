@@ -119,6 +119,9 @@ public struct BackendCapabilities: Sendable, Hashable {
     /// model to read and ask (``PeerRosterEntry/chat``), and answers such questions from chats on
     /// other servers.
     public var supportsChatLinks: Bool
+    /// Whether a message may be spoken to a model other than the conversation's own, which then
+    /// answers in it under its own name (``PeerRosterEntry/speaks``, tailscode-server 1.103).
+    public var supportsGuests: Bool
     /// Whether a level can be sent without a message and reach a turn under way at its next step
     /// (``CodingAgentBackend/setLiveEffort(sessionID:effort:)``).
     public var supportsLiveEffort: Bool
@@ -172,6 +175,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         supportsTerminals: Bool = false,
         supportsPeers: Bool = false,
         supportsChatLinks: Bool = false,
+        supportsGuests: Bool = false,
         supportsLiveEffort: Bool = false,
         supportsUploads: Bool = false,
         watchesOnly: Bool = false
@@ -217,6 +221,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         self.supportsTerminals = supportsTerminals
         self.supportsPeers = supportsPeers
         self.supportsChatLinks = supportsChatLinks
+        self.supportsGuests = supportsGuests
         self.supportsLiveEffort = supportsLiveEffort
         self.supportsUploads = supportsUploads
         self.watchesOnly = watchesOnly

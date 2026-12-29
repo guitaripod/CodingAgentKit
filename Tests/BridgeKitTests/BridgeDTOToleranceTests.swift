@@ -57,6 +57,36 @@ import Testing
         }
     }
 
+    /// A guest's words say who said them, the person's words say whom they are for, and the line
+    /// between two models is a note that only marks the floor passing. A speaker this Kit cannot
+    /// read leaves the message the plain one it is to an older app.
+    @Test func aGuestsMessageSaysWhoSaidIt() throws {
+        let opus = #"{"handle":"opus","name":"Opus","model":"claude-opus-5-6","machine":"arch","server":"arch","run":"opus#1"}"#
+        func message(_ role: String, _ rest: String) throws -> ChatMessage {
+            try decode(
+                BRMessage.self,
+                #"{"id":"g","role":"\#(role)","createdAt":"\#(Self.fixedTimestamp)","parts":[{"kind":"text","text":"Because."}]\#(rest)}"#
+            ).chat(agentType: .claudeCode)
+        }
+        let answer = try message("assistant", #","speaker":\#(opus)"#)
+        #expect(answer.speaker?.name == "Opus")
+        #expect(answer.speaker?.run == "opus#1")
+        #expect(!answer.handsFloorOver)
+
+        let asked = try message("user", #","addressed":[\#(opus)]"#)
+        #expect(asked.addressed?.map(\.handle) == ["opus"])
+        #expect(asked.speaker == nil)
+
+        let passed = try message(
+            "user", #","speaker":\#(opus),"notice":{"work":"agent","outcome":"completed","title":"Opus answered"}"#)
+        #expect(passed.handsFloorOver)
+        #expect(passed.reportsWorkBack)
+
+        let odd = try message("assistant", #","speaker":{"nobody":1},"addressed":[7]"#)
+        #expect(odd.speaker == nil)
+        #expect(odd.addressed == nil)
+    }
+
     /// The harness's line about work coming back used to reach every client as a prompt. A bridge
     /// that says whose line it is sends a notice beside the sentence, and the message becomes the
     /// note the transcript already draws; an older bridge, and a word this Kit does not know,

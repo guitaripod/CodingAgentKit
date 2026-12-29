@@ -59,13 +59,17 @@ public struct PeerRosterEntry: Sendable, Hashable, Codable {
     /// The entry is this conversation rather than a model: the lead may read it and ask it
     /// (``AgentCapabilities/supportsChatLinks``), and nothing is started for it.
     public var chat: PeerChatRef?
+    /// The message is spoken to this model: it answers in the conversation itself, under its own
+    /// name, and the conversation's model takes no turn (``AgentCapabilities/supportsGuests``).
+    public var speaks: Bool?
 
     public init(
         handle: String, name: String, server: PeerServerRef, model: String, label: String? = nil,
         level: String? = nil, role: PeerRole = .work, copies: Int? = nil, grant: String? = nil,
-        local: Bool? = nil, chat: PeerChatRef? = nil
+        local: Bool? = nil, chat: PeerChatRef? = nil, speaks: Bool? = nil
     ) {
         self.chat = chat
+        self.speaks = speaks
         self.handle = handle
         self.name = name
         self.server = server
@@ -76,6 +80,38 @@ public struct PeerRosterEntry: Sendable, Hashable, Codable {
         self.copies = copies
         self.grant = grant
         self.local = local
+    }
+}
+
+/// A model the person brought into a conversation that another model runs, as the one who said a
+/// message there. Added to, never renamed.
+public struct ChatSpeaker: Sendable, Hashable, Codable {
+    /// What it is called in the conversation's words, `opus`.
+    public var handle: String
+    /// The name the person reads.
+    public var name: String
+    public var model: String
+    public var level: String?
+    /// The machine it runs on, as people read it.
+    public var machine: String
+    /// The client's own id for the server it runs on.
+    public var server: String
+    public var local: Bool?
+    /// The run it speaks from, which its approvals and its Stop are named by.
+    public var run: String?
+
+    public init(
+        handle: String, name: String, model: String, level: String? = nil, machine: String, server: String,
+        local: Bool? = nil, run: String? = nil
+    ) {
+        self.handle = handle
+        self.name = name
+        self.model = model
+        self.level = level
+        self.machine = machine
+        self.server = server
+        self.local = local
+        self.run = run
     }
 }
 
@@ -214,6 +250,9 @@ public struct PeerRun: Sendable, Hashable, Codable {
     public var chat: PeerChatRef?
     /// The first words of what it was asked.
     public var question: String?
+    /// The run is a guest that answers in the conversation itself, so its words are messages there
+    /// (``ChatMessage/speaker``) and it has no card.
+    public var speaks: Bool?
 
     public init(
         run: String, handle: String, name: String, role: PeerRole, model: String, level: String? = nil,
@@ -222,9 +261,10 @@ public struct PeerRun: Sendable, Hashable, Codable {
         files: PeerPatch? = nil, applied: PeerApplied? = nil, checks: [PeerCheck]? = nil,
         checking: String? = nil, spendUSD: Double? = nil, ran: String? = nil, failure: String? = nil,
         refusal: ModelRefusal? = nil, startedAt: Date, settledAt: Date? = nil, awaySince: Date? = nil,
-        chat: PeerChatRef? = nil, question: String? = nil
+        chat: PeerChatRef? = nil, question: String? = nil, speaks: Bool? = nil
     ) {
         self.chat = chat
+        self.speaks = speaks
         self.question = question
         self.refusal = refusal
         self.run = run

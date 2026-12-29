@@ -207,11 +207,17 @@ public struct Message: Codable, Sendable, Equatable {
     /// The question card this message answers, by its call's id, when the person's words went
     /// to an agent as the answer to what it had asked and not as a prompt of their own.
     public var answers: String?
+    /// The model that said this, when it is a guest in the conversation and not the conversation's
+    /// own. On a ``notice`` it is who handed the floor over. Added to, never renamed.
+    public var speaker: Speaker?
+    /// The models the person spoke to with this message instead of the conversation's own.
+    public var addressed: [Speaker]?
 
     public init(
         id: String, role: Role, parts: [Part], createdAt: Date, seconds: Double? = nil, model: String? = nil,
         usage: TokenCounts? = nil, context: TokenCounts? = nil, costUSD: Double? = nil, effort: String? = nil,
-        notice: Notice? = nil, error: String? = nil, answers: String? = nil
+        notice: Notice? = nil, error: String? = nil, answers: String? = nil, speaker: Speaker? = nil,
+        addressed: [Speaker]? = nil
     ) {
         self.id = id
         self.role = role
@@ -226,6 +232,40 @@ public struct Message: Codable, Sendable, Equatable {
         self.notice = notice
         self.error = error
         self.answers = answers
+        self.speaker = speaker
+        self.addressed = addressed
+    }
+}
+
+/// A model the person brought into a conversation that another model runs: it answers there under
+/// its own name, from a conversation of its own that only it reads. Added to, never renamed.
+public struct Speaker: Codable, Sendable, Equatable {
+    /// What it is called in the conversation's words, `opus`.
+    public var handle: String
+    /// The name the person reads.
+    public var name: String
+    public var model: String
+    public var level: String?
+    /// The machine it runs on, as people read it.
+    public var machine: String
+    /// The client's own id for the server it runs on.
+    public var server: String
+    public var local: Bool?
+    /// The run it speaks from, `opus#1`, which its approvals and its Stop are named by.
+    public var run: String?
+
+    public init(
+        handle: String, name: String, model: String, level: String? = nil, machine: String, server: String,
+        local: Bool? = nil, run: String? = nil
+    ) {
+        self.handle = handle
+        self.name = name
+        self.model = model
+        self.level = level
+        self.machine = machine
+        self.server = server
+        self.local = local
+        self.run = run
     }
 }
 

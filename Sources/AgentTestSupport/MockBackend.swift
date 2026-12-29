@@ -240,7 +240,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
                 supportsSchedules: schedules != nil, supportsMachineAgents: machineAgents != nil,
                 supportsExperts: experts != nil, supportsServerQueue: serverQueue,
                 supportsQueueEdit: serverQueue, supportsQueueEffortEdit: serverQueue,
-                supportsTerminals: terminals != nil, supportsPeers: peers, supportsChatLinks: peers,
+                supportsTerminals: terminals != nil, supportsPeers: peers, supportsChatLinks: peers, supportsGuests: peers,
                 supportsLiveEffort: true, supportsUploads: uploads != nil)
         mutable.withLock {
             $0.desks = deskPresence
@@ -531,6 +531,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
             state.mintCounter += 1
             let suffix = "#\(state.mintCounter)"
             var parts = [MessagePart(id: "t", kind: .text(prompt.text))]
+            let guests = Self.guests(of: prompt)
             for (index, attachment) in prompt.attachments.enumerated() {
                 parts.append(
                     MessagePart(
@@ -544,13 +545,14 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
                     .messageUpserted(
                         ChatMessage(
                             id: "user\(suffix)", role: .user, agentType: agentType,
-                            parts: parts, createdAt: Date()),
+                            parts: parts, createdAt: Date(), addressed: guests.isEmpty ? nil : guests),
                         replaceParts: true), delay: .milliseconds(80)))
             steps.append(MockScriptStep(.status(.running), delay: .milliseconds(200)))
             if !replyTurns.isEmpty {
                 let reply = replyTurns[state.replyIndex % replyTurns.count]
                 state.replyIndex += 1
-                steps += Self.retagged(reply, suffix: suffix)
+                let answers = Self.retagged(reply, suffix: suffix)
+                steps += guests.first.map { Self.spoken(answers, by: $0) } ?? answers
             }
             steps.append(MockScriptStep(.status(.idle), delay: .milliseconds(150)))
             if let index = state.sessions.firstIndex(where: { $0.id == sessionID }) {
@@ -561,6 +563,27 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         guard let outcome else { return }
         yield(outcome.committed, to: outcome.targets)
         stream(outcome.turn, to: sessionID)
+    }
+
+    /// The models a prompt is spoken to, which answer it in place of the conversation's own.
+    private static func guests(of prompt: SendPrompt) -> [ChatSpeaker] {
+        (prompt.peers ?? []).filter { $0.speaks == true }.map { entry in
+            ChatSpeaker(
+                handle: entry.handle, name: entry.name, model: entry.model, level: entry.level,
+                machine: entry.server.name, server: entry.server.id, local: entry.local, run: entry.handle + "#1")
+        }
+    }
+
+    /// A scripted reply in a guest's mouth.
+    private static func spoken(_ steps: [MockScriptStep], by guest: ChatSpeaker) -> [MockScriptStep] {
+        steps.map { step in
+            guard case .messageUpserted(var message, let replaceParts) = step.event, message.role == .assistant else {
+                return step
+            }
+            message.speaker = guest
+            message.modelID = guest.model
+            return MockScriptStep(.messageUpserted(message, replaceParts: replaceParts), delay: step.delay)
+        }
     }
 
     /// Takes a level the way the bridge does: a turn under way (one a test set running, or one a

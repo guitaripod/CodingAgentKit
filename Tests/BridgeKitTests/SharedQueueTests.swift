@@ -422,6 +422,14 @@ private let itemJSON =
         _ = try await now.health()
         #expect(now.capabilities.supportsPeers)
         #expect(now.capabilities.supportsChatLinks)
+        #expect(!now.capabilities.supportsGuests)
+
+        let newest = QueueBridge.named("guests.test")
+        newest.publish(200, #"{"agent":"claude","model":"opus","version":"1.103.0","queue":1,"peers":3}"#, at: "/status")
+        let guests = backend(host: "guests.test")
+        _ = try await guests.health()
+        #expect(guests.capabilities.supportsChatLinks)
+        #expect(guests.capabilities.supportsGuests)
     }
 
     @Test func aGrantNamesTheChatsItOpensAndIsSilentWithoutAny() async throws {
