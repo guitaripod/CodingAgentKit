@@ -191,6 +191,47 @@ private func waitUntil(
         _ = states
     }
 
+    /// Words the stream brought keep the count they came under, and words a read found after an
+    /// opening, a redial or a gap come under a new one.
+    @Test func onlyAReadAfterAnOpeningARedialOrAGapCountsAsCatchingUp() async {
+        let server = SharedTransportServer()
+        let conversation = AgentConversation(backend: server, sessionID: "s", policy: fastPolicy)
+        let states = await conversation.states()
+        await waitUntil { await conversation.state.hasLoadedTranscript }
+        let opened = await conversation.state.catchUps
+        #expect(opened == 1)
+
+        server.publish(.partTextDelta(messageID: "m1", partID: "text", delta: ", world"))
+        await waitUntil { await conversation.state.messages.last?.text == "Hello, world" }
+        server.store("Hello, world")
+        try? await conversation.refresh()
+        #expect(await conversation.state.catchUps == opened)
+
+        server.store("Hello, world. Written while the socket was away.")
+        server.publish(.detached)
+        await waitUntil { await conversation.state.connection == .reconnecting }
+        server.publish(.attached)
+        server.publish(.resync)
+        await waitUntil { await conversation.state.messages.last?.text.hasSuffix("away.") == true }
+        #expect(await conversation.state.catchUps == opened + 1)
+
+        server.store("Hello again")
+        await conversation.reconnect()
+        await waitUntil { await conversation.state.messages.last?.text == "Hello again" }
+        #expect(await conversation.state.catchUps == opened + 2)
+        _ = states
+    }
+
+    @Test func aStateWrittenBeforeCatchUpsWereCountedStillReads() throws {
+        var fields = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(ConversationState(catchUps: 3)))
+                as? [String: Any])
+        #expect(fields["catchUps"] as? Int == 3)
+        fields["catchUps"] = nil
+        let old = try JSONSerialization.data(withJSONObject: fields)
+        #expect(try JSONDecoder().decode(ConversationState.self, from: old).catchUps == 0)
+    }
+
     @Test func theServersWordOnTheTurnSettlesARunningTheStreamLost() async {
         let server = SharedTransportServer()
         let conversation = AgentConversation(backend: server, sessionID: "s", policy: fastPolicy)

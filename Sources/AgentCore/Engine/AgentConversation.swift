@@ -45,6 +45,12 @@ public actor AgentConversation {
     /// reopen paints the end of the conversation before the read that follows it, which on a slow
     /// link is the difference between a chat that opens and one that sits on a placeholder.
     private var reopened = true
+    /// Whether words may have been written that the stream never brought here: the conversation was
+    /// opened, dialled again, lost its socket for a while, or was told that the stream lost its
+    /// place. The next read brings all of them at once.
+    private var isBehind = true
+    /// See ``ConversationState/catchUps``.
+    private var catchUps = 0
     private var goal: SessionGoal?
     private var compaction: CompactionActivity?
     /// How many seams the transcript held when the running compaction began — the count its own
@@ -176,7 +182,8 @@ public actor AgentConversation {
             canRevert: servedCanRevert ?? backend.capabilities.supportsRevert,
             queue: queue,
             queuePaused: queuePaused,
-            chapters: chapters
+            chapters: chapters,
+            catchUps: catchUps
         )
     }
 
@@ -1119,6 +1126,7 @@ public actor AgentConversation {
 
         while gen == generation && !Task.isCancelled {
             setConnection(attempt == 0 ? .connecting : .reconnecting, generation: gen)
+            isBehind = true
             refreshInFlight = true
             bufferedEvents = []
             let opening = Task { [weak self] in
@@ -1134,6 +1142,7 @@ public actor AgentConversation {
                     // intact and the socket is being dialled again underneath it, so this is a
                     // phase to show rather than a stream to drop.
                     if case .detached = event {
+                        isBehind = true
                         setConnection(.reconnecting, generation: gen)
                         continue
                     }
@@ -1546,6 +1555,7 @@ public actor AgentConversation {
         case .detached:
             setConnection(.reconnecting, generation: gen)
         case .resync:
+            isBehind = true
             scheduleRecoveryRefresh(generation: gen)
         case .permission(let request):
             guard !resolvedPermissionIDs.contains(request.id) else { break }
@@ -1690,6 +1700,7 @@ public actor AgentConversation {
             MessageReducer(
                 agentType: backend.agentType,
                 messages: tail.flatMap { Self.splice($0, onto: cached) } ?? cached))
+        catchUps += 1
         loadedTranscript = true
         syncTranscriptQuestions()
         emit()
@@ -1724,7 +1735,7 @@ public actor AgentConversation {
     ///
     /// The tail is not asked for again once the server has said the whole of it, and one whose
     /// read was overtaken by that read adds nothing.
-    private func adoptRecentTail(generation gen: Int) async {
+    private func adoptRecentTail(generation gen: Int, catchingUp: Bool) async {
         let installs = serverInstalls
         guard paintsTheEndFirst else { return }
         guard
@@ -1736,6 +1747,7 @@ public actor AgentConversation {
         let joined = Self.splice(tail.messages, onto: reducer.snapshot)
         let shown = joined ?? tail.messages
         installReducer(MessageReducer(agentType: backend.agentType, messages: shown))
+        if catchingUp { catchUps += 1 }
         provisionalTail = joined == nil ? shown : nil
         deriveStatusFromTranscript(reported: tail.status)
         retry = status == .running ? tail.retry : nil
@@ -2053,7 +2065,10 @@ public actor AgentConversation {
     private func performRefresh(generation gen: Int, queued: QueuedRefresh) async -> Error? {
         guard gen == generation else { return nil }
         let tailStartedBehind = serverInstalls
-        let tailing = Task { [weak self] in await self?.adoptRecentTail(generation: gen) }
+        let tailCatchesUp = isBehind
+        let tailing = Task { [weak self] in
+            await self?.adoptRecentTail(generation: gen, catchingUp: tailCatchesUp)
+        }
         defer { if serverInstalls != tailStartedBehind { tailing.cancel() } }
         let permit: RefreshGate.Permit
         do {
@@ -2067,6 +2082,10 @@ public actor AgentConversation {
         guard gen == generation else { return nil }
         queued.markStarted()
         refreshInFlight = true
+        let catchingUp = isBehind
+        isBehind = false
+        var caughtUp = false
+        defer { if catchingUp, !caughtUp { isBehind = true } }
         let preRefresh = reducer.snapshot
         do {
             let carried = backend.capabilities.transcriptCarriesSidecar
@@ -2103,6 +2122,8 @@ public actor AgentConversation {
                         messages: toInstall.keepingStorage(of: reducer.snapshot)))
             }
             let folded = restoreMessagesTheStreamIsWriting(from: preRefresh)
+            caughtUp = true
+            if catchingUp { catchUps += 1 }
             loadedTranscript = true
             reopened = false
             provisionalTail = nil

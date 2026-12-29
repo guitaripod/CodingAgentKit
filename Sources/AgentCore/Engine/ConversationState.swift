@@ -72,6 +72,15 @@ public struct ConversationState: Sendable, Hashable, Codable {
     /// server keeps them. Empty on a backend that keeps none, and for a conversation still in its
     /// first chapter only that one.
     public var chapters: [ConversationChapter] = []
+    /// How many times a read has brought the conversation up to date after it was opened, dialled
+    /// again, or lost its place in the stream.
+    ///
+    /// Words that come with a new count were written while nobody here was watching. Words that
+    /// come between two counts came down the stream as they were written. A client that writes an
+    /// answer out a character at a time writes the second kind and shows the first whole: without
+    /// the count the two look the same, and a short answer already read is written out again every
+    /// time its chat is entered while the turn is open.
+    public var catchUps: Int = 0
 
     public init(
         messages: [ChatMessage] = [],
@@ -92,7 +101,8 @@ public struct ConversationState: Sendable, Hashable, Codable {
         canRevert: Bool = false,
         queue: [QueuedPrompt] = [],
         queuePaused: Bool = false,
-        chapters: [ConversationChapter] = []
+        chapters: [ConversationChapter] = [],
+        catchUps: Int = 0
     ) {
         self.messages = messages
         self.status = status
@@ -113,6 +123,7 @@ public struct ConversationState: Sendable, Hashable, Codable {
         self.queue = queue
         self.queuePaused = queuePaused
         self.chapters = chapters
+        self.catchUps = catchUps
     }
 
     /// A state cached before the queue existed has no queue in it, and that is an empty queue
@@ -139,6 +150,7 @@ public struct ConversationState: Sendable, Hashable, Codable {
         queue = try container.decodeIfPresent([QueuedPrompt].self, forKey: .queue) ?? []
         queuePaused = try container.decodeIfPresent(Bool.self, forKey: .queuePaused) ?? false
         chapters = try container.decodeIfPresent([ConversationChapter].self, forKey: .chapters) ?? []
+        catchUps = try container.decodeIfPresent(Int.self, forKey: .catchUps) ?? 0
     }
 
     public var isBusy: Bool { status == .running }
