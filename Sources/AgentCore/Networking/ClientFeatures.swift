@@ -11,6 +11,8 @@ public enum ClientFeatures {
 
     /// Names a client declares: features are added, never renamed.
     public static let mediaByPath = "media-by-path"
+    /// The app shows a 3D model whose path a reply names, as something to turn and look at.
+    public static let modelsByPath = "models-by-path"
     /// The app shows the conversations a bridge's hosted agents hold themselves (every opencode
     /// or Oh My Pi chat on the machine, whoever started it), so the bridge lists them beside its
     /// own. An app that also lists those chats from the agent's own server does not declare it,

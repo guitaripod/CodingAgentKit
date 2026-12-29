@@ -8,7 +8,7 @@ import Foundation
     import Darwin
 #endif
 
-/// The pictures, videos and songs a tool call wrote, proved by the disk rather than by the words.
+/// The pictures, videos, songs and 3D models a tool call wrote, proved by the disk rather than by the words.
 ///
 /// An agent asked to change a picture runs a command and says it saved the result, and the person
 /// on a phone sees a sentence and no picture: the app shows a file only when the reply names its
@@ -225,6 +225,10 @@ public enum MadeMedia {
         "mp3": "audio/mpeg", "m4a": "audio/mp4", "aac": "audio/aac", "wav": "audio/wav",
         "flac": "audio/flac", "ogg": "audio/ogg", "oga": "audio/ogg", "opus": "audio/ogg",
         "aif": "audio/aiff", "aiff": "audio/aiff", "caf": "audio/x-caf",
+        "blend": "model/x-blend", "usdz": "model/vnd.usdz+zip", "usd": "model/vnd.usd",
+        "usda": "model/vnd.usd", "usdc": "model/vnd.usd", "glb": "model/gltf-binary",
+        "gltf": "model/gltf+json", "fbx": "model/x-fbx", "obj": "model/obj", "stl": "model/stl",
+        "ply": "model/x-ply",
     ]
 
     private static let unreserved = CharacterSet(

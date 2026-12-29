@@ -30,13 +30,19 @@ public enum ServerFile {
     }
 
     /// The path a reference under `route` names, or nil for any other reference.
-    public static func path(of file: FileReference) -> String? {
+    public static func path(of file: FileReference) -> String? { value("path", in: file) }
+
+    /// Which showing of the file a reference under `route` means: the call that made it, or the
+    /// message that names it.
+    public static func revision(of file: FileReference) -> String? { value("rev", in: file) }
+
+    private static func value(_ name: String, in file: FileReference) -> String? {
         guard let url = file.url, url.hasPrefix(route + "?"),
             let components = URLComponents(string: url),
-            let path = components.queryItems?.first(where: { $0.name == "path" })?.value,
-            !path.isEmpty
+            let value = components.queryItems?.first(where: { $0.name == name })?.value,
+            !value.isEmpty
         else { return nil }
-        return path
+        return value
     }
 
     /// The last component of a path, read without Foundation's path APIs, which trap on Linux for

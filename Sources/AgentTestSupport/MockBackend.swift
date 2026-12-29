@@ -63,6 +63,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
     private let fileTree: [String: [FileNode]]
     private let fileContents: [String: String]
     private let serverFiles: [String: Data]
+    private let modelViews: [String: ModelView]
     private let diffs: [FileDiff]
     private let subagentSummaries: [SubagentSummary]
     private let subagentOwners: [String: [SubagentSummary]]
@@ -189,11 +190,13 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         experts: MockExperts? = nil,
         terminals: MockTerminalWorld? = nil,
         serverFiles: [String: Data] = [:],
+        modelViews: [String: ModelView] = [:],
         peers: Bool = false,
         uploads: MockUploads? = nil
     ) {
         self.uploads = uploads
         self.serverFiles = serverFiles
+        self.modelViews = modelViews
         self.agentRegistry = agentRegistry
         self.terminalWorld = terminals ?? MockTerminalWorld()
         self.agentType = agentType
@@ -1265,4 +1268,22 @@ extension MockBackend: MediaStreamingBackend {
     public func mediaStream(for file: FileReference, playback: MediaPlayback) async throws
         -> MediaStream?
     { nil }
+}
+
+extension MockBackend: ModelViewingBackend {
+    /// The model a scripted conversation names, from `modelViews`: under its path and the showing that
+    /// is meant (`teapot.blend#again`) where the script has it made twice, else under its path. The
+    /// copy in another format lies beside the one it was given. One the mock was not given is missing,
+    /// as on a real server, and a mock given none is a server from before models.
+    public func modelView(for file: FileReference, format: ModelFormat, again: Bool) async throws -> ModelView? {
+        guard !modelViews.isEmpty else { return nil }
+        guard let path = ServerFile.path(of: file),
+            var view = modelViews["\(path)#\(ServerFile.revision(of: file) ?? "")"] ?? modelViews[path]
+        else {
+            throw AgentError.http(status: 404, body: #"{"error":"not readable"}"#)
+        }
+        let copy = view.model.url.deletingPathExtension().appendingPathExtension(format.rawValue)
+        view.model = MediaStream(url: copy, mime: nil, size: nil)
+        return view
+    }
 }

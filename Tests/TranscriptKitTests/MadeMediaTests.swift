@@ -156,4 +156,18 @@ struct MadeMediaTests {
         #expect(MadeMedia.changed("\(dir)/a.png", after: Date().addingTimeInterval(-60)))
         #expect(MadeMedia.changed("\(dir)/none.png", after: Date()))
     }
+
+    @Test("a 3D model a call wrote is made, and Blender's own backup of it is not")
+    func models() throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        let start = Date()
+        try write("\(dir)/pot.blend")
+        try write("\(dir)/pot.blend1")
+        let made = MadeMedia.files(
+            tool: "Bash", input: json(["command": "blender -b -P make.py -- \(dir)/pot.blend \(dir)/pot.blend1"]),
+            output: "", cwd: dir, toolID: "t3", from: start, to: Date())
+        #expect(made?.map(\.filename) == ["pot.blend"])
+        #expect(made?.first?.mime == "model/x-blend")
+    }
 }

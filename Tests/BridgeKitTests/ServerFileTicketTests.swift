@@ -63,6 +63,7 @@ final class TicketBridge: @unchecked Sendable {
     var lastFeatures: String? { lock.withLock { features.last ?? nil } }
 
     func answer(host: String, path: String) -> (Int, String) {
+        if path == "/files/model" { return modelAnswer(host: host) }
         guard path == "/files/ticket" else { return (404, "") }
         switch host {
         case "new.test":
@@ -73,6 +74,35 @@ final class TicketBridge: @unchecked Sendable {
             return (404, #"{"error":"not readable"}"#)
         default:
             return (404, "")
+        }
+    }
+}
+
+extension TicketBridge {
+    fileprivate func modelAnswer(host: String) -> (Int, String) {
+        switch host {
+        case "new.test":
+            return (
+                200,
+                #"""
+                {"model":{"url":"/files/raw?ticket=m1","size":900,"mime":"model/vnd.usdz+zip"},
+                 "still":{"url":"/files/raw?ticket=s1","size":80,"mime":"image/jpeg"},"clear":false,
+                 "camera":{"from":[3.6,3,4.4],"at":[0,1,0],"up":[0,1,0],"angle":30.2},
+                 "light":{"lamps":[
+                    {"at":[4,6,-1],"light":[80,78,70],"width":0.2,"shadow":true},
+                    {"at":[0,5,0],"light":[9,9,9],"width":0,"facing":[0,-1,0],"cone":[0.5,0.7]},
+                    {"at":[0,5],"light":[9,9,9],"width":0}],
+                  "room":[0.05,0.05,0.06],"film":"filmic","exposure":-0.5},
+                 "size":[4.4,2,4.4],"middle":[0,1,0],"parts":6,"triangles":7288,"thinned":false,
+                 "whole":true,"seconds":2.5,"names":{"root/Teapot_Lid":"Teapot Lid"},"later":[1]}
+                """#
+            )
+        case "bare.test":
+            return (200, #"{"model":{"url":"/files/raw?ticket=m1"},"camera":{"from":[1],"at":[],"up":[],"angle":0},"light":{"lamps":[],"room":[1]},"seconds":0}"#)
+        case "convert.test": return (422, #"{"error":"cannot show","reason":"no-blender"}"#)
+        case "strange.test": return (422, #"{"error":"cannot show","reason":"later-reason"}"#)
+        case "missing.test": return (404, #"{"error":"not readable"}"#)
+        default: return (404, "")
         }
     }
 }
@@ -152,5 +182,46 @@ final class TicketBridge: @unchecked Sendable {
         #expect(ServerFile.preview(of: file, fit: 1280)?.url == file.url! + "&fit=1280")
         #expect(ServerFile.preview(of: FileReference(url: "/files/raw?ticket=x"), fit: 1280) == nil)
         #expect(ServerFile.preview(of: FileReference(url: "https://x/y.png"), fit: 1280) == nil)
+    }
+
+    private static let pot = ServerFile.reference(path: "/home/me/tea pot.blend", mime: "model/x-blend", revision: "t4")
+
+    @Test func aModelComesReadyToBeTurnedWithWhatIsInIt() async throws {
+        let view = try #require(try await Self.backend("new.test").modelView(for: Self.pot, format: .usdz, again: false))
+        #expect(TicketBridge.shared.lastBody == ["path": "/home/me/tea pot.blend", "rev": "t4", "format": "usdz"])
+        #expect(view.model.url.absoluteString == "http://new.test:4098/files/raw?ticket=m1")
+        #expect(view.still?.url.absoluteString == "http://new.test:4098/files/raw?ticket=s1")
+        #expect(!view.isClear && view.isWhole && !view.isThinned)
+        #expect(view.camera?.from == SIMD3(3.6, 3, 4.4) && view.camera?.angle == 30.2)
+        #expect(view.parts == 6 && view.triangles == 7288 && view.seconds == 2.5)
+        #expect(view.names["root/Teapot_Lid"] == "Teapot Lid")
+    }
+
+    @Test func aModelComesWithTheLightOfItsScene() async throws {
+        let view = try #require(try await Self.backend("new.test").modelView(for: Self.pot, format: .glb, again: false))
+        let light = try #require(view.light)
+        #expect(light.lamps.count == 2, "a lamp without a place is left out")
+        #expect(light.lamps[0].isShadowing && light.lamps[0].cone == nil)
+        #expect(light.lamps[1].facing == SIMD3(0, -1, 0) && light.lamps[1].cone == SIMD2(0.5, 0.7))
+        #expect(light.room == SIMD3(0.05, 0.05, 0.06) && light.film == .filmic && light.exposure == -0.5)
+    }
+
+    @Test func aModelFromAMachineWithoutBlenderIsStillAModel() async throws {
+        let view = try #require(try await Self.backend("bare.test").modelView(for: Self.pot, format: .usdz, again: false))
+        #expect(view.still == nil && view.camera == nil && view.seconds == nil && view.names.isEmpty)
+        #expect(view.isClear && view.light == nil)
+    }
+
+    @Test func aBridgeSaysWhyAModelCannotBeShown() async throws {
+        await #expect(throws: ModelViewFailure.noBlender) {
+            _ = try await Self.backend("convert.test").modelView(for: Self.pot, format: .usdz, again: false)
+        }
+        await #expect(throws: ModelViewFailure.unreadable) {
+            _ = try await Self.backend("strange.test").modelView(for: Self.pot, format: .glb, again: true)
+        }
+        await #expect(throws: AgentError.self) {
+            _ = try await Self.backend("missing.test").modelView(for: Self.pot, format: .usdz, again: false)
+        }
+        #expect(try await Self.backend("old.test").modelView(for: Self.pot, format: .usdz, again: false) == nil)
     }
 }
