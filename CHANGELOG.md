@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.120.0
+
+### Added
+- `UsageQuota.Gauge.spentUSD` and `spentSince`: what the turns in one machine's transcripts would have cost at list prices since a plan's window opened, which tailscode-server counts from 1.102.0. `UsageQuota.spentBy` names that machine the same whatever address it is reached by, and `UsageQuota.spend` is its spend by model and time where it could not read the plan just now.
+- `UsageQuota.Gauge.worthUSD` and `weeks`, for whoever folds the machines' readings together: what the whole window is worth, and how many of the account's weeks that is. No server sends them.
+
+### Changed
+- `Rate.forModel` prices a model by its family and version, from the price list as it stood on 2026-12-29. One price a family was left from older models, so today's Opus, Sonnet and Haiku read far too high. `Rate.cacheRead` is a property of the model's rate instead of one constant, and `Rate.longPrompt` is the higher price Haiku 5.5 takes past 100,000 tokens. `cost(of:)` prices one call: add up several after pricing them, not before.
+
 ## 0.119.0
 
 ### Added
