@@ -1,36 +1,93 @@
 import Foundation
 
-/// USD per million tokens for one model tier, with the cache multipliers the API bills against the
-/// base input rate. A Max/Pro subscription is a flat fee, so none of this is what the person pays —
-/// it is what the same tokens would have cost on the metered API, which is the only number that
-/// makes one conversation comparable to another. Every surface that shows it says "estimate".
-public struct Rate: Sendable {
+/// USD per million tokens for one model, with the cache multipliers the API bills against the base
+/// input rate. A Max/Pro subscription is a flat fee, so none of this is what the person pays. It is
+/// what the same tokens would have cost on the metered API, which makes one conversation comparable
+/// to another, and it is what a subscription's own limits count in: a week's percent follows these
+/// prices to within its rounding. Every surface that shows it says "estimate".
+public struct Rate: Sendable, Equatable {
+    /// What a call costs once its prompt, cache reads and writes included, is past ``threshold``.
+    public struct LongPrompt: Sendable, Equatable {
+        public var threshold: Int
+        public var input: Double
+        public var output: Double
+    }
+
     public var input: Double
     public var output: Double
+    /// What a token read from the cache costs, as a share of a fresh one.
+    public var cacheRead: Double
+    public var longPrompt: LongPrompt?
 
     public static let cacheWrite5m = 1.25
     public static let cacheWrite1h = 2.0
-    public static let cacheRead = 0.1
 
+    public init(input: Double, output: Double, cacheRead: Double = 0.1, longPrompt: LongPrompt? = nil) {
+        self.input = input
+        self.output = output
+        self.cacheRead = cacheRead
+        self.longPrompt = longPrompt
+    }
+
+    /// The price of one API call. A sum of several calls is priced call by call and then added up,
+    /// because a model with a ``longPrompt`` tier prices each by the length of its own prompt.
     public func cost(of tokens: TokenCounts) -> Double {
+        var (input, output) = (input, output)
+        if let longPrompt, tokens.input + tokens.cacheRead + tokens.cacheWrite > longPrompt.threshold {
+            (input, output) = (longPrompt.input, longPrompt.output)
+        }
         func per(_ count: Int, _ rate: Double) -> Double { Double(count) / 1_000_000 * rate }
         return per(tokens.input, input)
             + per(tokens.output, output)
             + per(tokens.cacheWrite5m, input * Self.cacheWrite5m)
             + per(tokens.cacheWrite1h, input * Self.cacheWrite1h)
-            + per(tokens.cacheRead, input * Self.cacheRead)
+            + per(tokens.cacheRead, input * cacheRead)
     }
 
-    /// Loose matching on the model id so a point release keeps its price, and an unrecognised
-    /// Claude model is priced as the flagship rather than dropped — a turn missing from a total
-    /// is a worse lie than a turn priced one tier too high.
+    /// The list price of a model by its family and version, from the pricing page as it stood on
+    /// 2026-12-29. A version newer than the table is priced as the newest one in it, and a model of
+    /// no known family as the flagship rather than dropped: a turn missing from a total is a worse
+    /// lie than a turn priced one tier off.
     public static func forModel(_ model: String) -> Rate {
         let id = model.lowercased()
-        func names(_ tier: String) -> Bool { TranscriptParser.says(tier, id) }
-        if names("fable") || names("mythos") { return Rate(input: 10, output: 50) }
-        if names("haiku") { return Rate(input: 1, output: 5) }
-        if names("sonnet") { return Rate(input: 3, output: 15) }
-        return Rate(input: 5, output: 25)
+        func version(_ family: String) -> Double? {
+            TranscriptParser.says(family, id) ? Self.version(of: id, family: family) : nil
+        }
+        if let version = version("fable") ?? version("mythos") {
+            if version < 5.1 { return Rate(input: 10, output: 50) }
+            if version < 5.2 { return Rate(input: 10, output: 50, cacheRead: 0.025) }
+            return Rate(input: 8, output: 40, cacheRead: 0.025)
+        }
+        if let version = version("haiku") {
+            if version < 5.5 { return Rate(input: 1, output: 5) }
+            return Rate(
+                input: 0.1, output: 0.5,
+                longPrompt: LongPrompt(threshold: 100_000, input: 0.5, output: 2.5))
+        }
+        if let version = version("sonnet") {
+            if version < 5 { return Rate(input: 3, output: 15) }
+            return Rate(input: 2, output: 10, cacheRead: version < 5.5 ? 0.1 : 0.05)
+        }
+        let opus = version("opus") ?? .infinity
+        if opus < 4.5 { return Rate(input: 15, output: 75) }
+        if opus < 5.5 { return Rate(input: 5, output: 25) }
+        return Rate(input: 4, output: 20, cacheRead: 0.05)
+    }
+
+    /// The version an id names, `5.6` for `claude-opus-5-6` and `4.5` for `claude-haiku-4-5-20251001`,
+    /// read after the family's name and before it for the ids that led with it (`claude-3-5-sonnet`).
+    /// An id with none, `opus` alone, means the newest.
+    static func version(of id: String, family: String) -> Double {
+        guard let name = id.range(of: family) else { return .infinity }
+        func number(_ words: [Substring]) -> Double? {
+            let digits = words.prefix { $0.count <= 2 && $0.allSatisfy(\.isNumber) }.compactMap { Int($0) }
+            guard let major = digits.first else { return nil }
+            return Double(major) + (digits.count > 1 ? Double(digits[1]) / 10 : 0)
+        }
+        func words(_ text: Substring) -> [Substring] { text.split { !$0.isLetter && !$0.isNumber } }
+        let after = number(words(id[name.upperBound...]))
+        let before = words(id[..<name.lowerBound]).drop { !$0.allSatisfy(\.isNumber) }
+        return after ?? number(Array(before)) ?? .infinity
     }
 }
 
