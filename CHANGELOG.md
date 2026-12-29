@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.125.0
+
+### Added
+- `MadeMedia.files(shell:)` and `MadeMedia.folder(after:in:)`: where the agent's shell stands once an earlier command has moved it.
+
+### Changed
+- `MadeMedia` finds a 3D model whose path no call names. A model is made by a script, so the call says `blender -b -P build.py` and Blender prints `Saved "mug.blend"`, a name with no folder. The folders the call stood in, named or read a script from are followed to the file, and the disk's times still prove it. Of 14 runs of real agents asked for a model, 4 were proved before and 14 are now.
+- A copy exported under the name of the Blender file saved beside it is not shown as a second model.
+- A script handed to `Write` or `Edit` no longer counts as making the files it names.
+
 ## 0.124.0
 
 ### Added
