@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.126.0
+
+### Changed
+- `TranscriptIndex.rows` leaves out the headless runs another chat made from its own shell (`claude -p` in a script), which filled a list with one row each. They still open by id.
+
 ## 0.125.0
 
 ### Added

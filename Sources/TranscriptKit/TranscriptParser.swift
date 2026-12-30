@@ -32,7 +32,8 @@ public enum TranscriptParser {
         guard let heading = opening.title ?? opening.commandTitle else { return nil }
         return TranscriptIndex.Entry(
             id: id, title: heading, directory: opening.directory, model: opening.model,
-            createdAt: opening.createdAt ?? updatedAt, updatedAt: updatedAt, path: path)
+            createdAt: opening.createdAt ?? updatedAt, updatedAt: updatedAt, path: path,
+            isErrand: opening.isErrand)
     }
 
     /// What the first lines of a transcript say of the conversation: where it was held, when it
@@ -43,6 +44,13 @@ public enum TranscriptParser {
         var createdAt: Date?
         var title: String?
         var commandTitle: String?
+        private var isStartedByAChat = false
+        private var isHeadless = false
+
+        /// Whether another chat ran this one to get an answer for itself: its shell started the
+        /// CLI, and the prompt came from a program. Somebody typing into a CLI a chat started is
+        /// a conversation of their own.
+        var isErrand: Bool { isStartedByAChat && isHeadless }
 
         /// Takes what a line adds and says whether anything is still unknown. Only a line that names
         /// something unknown is decoded: the opening is mostly instructions and tool lists.
@@ -53,12 +61,14 @@ public enum TranscriptParser {
                 createdAt = parseTimestamp(stamp)
             }
             let message = object["message"] as? [String: Any]
+            if object["type"] as? String == "derived-from" { isStartedByAChat = Self.isSubprocess(object) }
             if model == nil, let value = message?["model"] as? String, value != "<synthetic>" {
                 model = value
             }
             if title == nil, isRealLine(object), object["type"] as? String == "user",
                 let content = promptWords(message?["content"])
             {
+                isHeadless = object["promptSource"] as? String == "sdk"
                 if let typed = typedText(content) {
                     title = deriveTitle(typed)
                 } else if commandTitle == nil, let command = commandText(content) {
@@ -73,6 +83,13 @@ public enum TranscriptParser {
                 || createdAt == nil && ByteSearch.contains(line, "\"timestamp\"")
                 || model == nil && ByteSearch.contains(line, "\"model\"")
                 || title == nil && ByteSearch.contains(line, "\"user\"")
+                || ByteSearch.contains(line, "\"derived-from\"")
+        }
+
+        /// The record Claude Code writes when the shell of another session started this one.
+        private static func isSubprocess(_ record: [String: Any]) -> Bool {
+            let sources = record["sessions"] as? [[String: Any]] ?? []
+            return sources.contains { $0["via"] as? String == "subprocess" }
         }
     }
 

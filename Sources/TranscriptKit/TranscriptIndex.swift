@@ -29,6 +29,8 @@ public actor TranscriptIndex {
         var createdAt: Date
         var updatedAt: Date
         var path: String
+        /// Another chat ran this one for an answer of its own, so no list names it.
+        var isErrand = false
         /// What the answer that closed the last turn began with; nil while a turn is open.
         var lastWords: String?
         /// The question an open turn has stopped at.
@@ -115,7 +117,9 @@ public actor TranscriptIndex {
     }
 
     /// Every conversation under the root but the ones named, newest first. One that two projects hold
-    /// a transcript of, as when it was resumed from another folder, is the one written last.
+    /// a transcript of, as when it was resumed from another folder, is the one written last. A run
+    /// another chat made for itself (`claude -p` from its shell) is left out; asked for by id it
+    /// still opens.
     public func rows(
         excluding claimed: Set<String> = [], hidden: Set<String> = []
     ) -> [TranscriptRow] {
@@ -124,7 +128,7 @@ public actor TranscriptIndex {
         return cache.values
             .compactMap { slot -> TranscriptRow? in
                 guard let entry = slot.entry, !claimed.contains(entry.id),
-                    !hidden.contains(entry.id)
+                    !hidden.contains(entry.id), !entry.isErrand
                 else { return nil }
                 return row(for: entry, turnClosed: slot.turnClosed)
             }
