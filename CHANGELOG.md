@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `BridgeBackend.additionalUsageQuotas` also reads `/usage/openrouter` — the OpenRouter prepaid balance a bridge reports from the key its own machine spends with.
+
 ## 0.126.0
 
 ### Changed
