@@ -696,7 +696,8 @@ public struct BridgeBackend: CodingAgentBackend {
                 UsageQuota.Gauge(
                     key: $0.key, label: $0.label, fraction: $0.fraction,
                     resetsAt: $0.resetsAt, trustedReset: $0.trustedReset,
-                    usedUSD: $0.usedUSD, limitUSD: $0.limitUSD, startsAt: $0.startsAt,
+                    usedUSD: $0.usedUSD, limitUSD: $0.limitUSD, currency: $0.currency,
+                    startsAt: $0.startsAt,
                     refused: $0.refused, spentUSD: $0.spentUSD, spentSince: $0.spentSince)
             },
             details: snapshot.details.map { UsageQuota.Detail(key: $0.key, value: $0.value) },
@@ -710,7 +711,7 @@ public struct BridgeBackend: CodingAgentBackend {
     /// bridges don't serve these routes; any failure or non-live snapshot reads as absence.
     public func additionalUsageQuotas() async throws -> [UsageQuota] {
         var quotas: [UsageQuota] = []
-        for route in ["/usage/grok", "/usage/opencode", "/usage/openrouter"] {
+        for route in ["/usage/grok", "/usage/opencode", "/usage/openrouter", "/usage/deepseek"] {
             guard let data = try? await http.send(builder.request(.get, route)),
                 let snapshot = try? BridgeCoding.decoder.decode(BRUsage.self, from: data),
                 !snapshot.gauges.isEmpty || snapshot.error != nil
@@ -725,7 +726,8 @@ public struct BridgeBackend: CodingAgentBackend {
                         UsageQuota.Gauge(
                             key: $0.key, label: $0.label, fraction: $0.fraction,
                             resetsAt: $0.resetsAt, trustedReset: $0.trustedReset,
-                            usedUSD: $0.usedUSD, limitUSD: $0.limitUSD, startsAt: $0.startsAt,
+                            usedUSD: $0.usedUSD, limitUSD: $0.limitUSD, currency: $0.currency,
+                            startsAt: $0.startsAt,
                             refused: $0.refused, spentUSD: $0.spentUSD, spentSince: $0.spentSince)
                     },
                     details: snapshot.details.map { UsageQuota.Detail(key: $0.key, value: $0.value) },
@@ -770,6 +772,7 @@ struct BRUsage: Decodable {
         let trustedReset: Bool
         let usedUSD: Double?
         let limitUSD: Double?
+        let currency: String?
         let refused: Bool?
         let spentUSD: Double?
         let spentSince: Date?
