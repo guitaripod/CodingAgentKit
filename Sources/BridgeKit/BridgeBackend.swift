@@ -711,7 +711,7 @@ public struct BridgeBackend: CodingAgentBackend {
     /// bridges don't serve these routes; any failure or non-live snapshot reads as absence.
     public func additionalUsageQuotas() async throws -> [UsageQuota] {
         var quotas: [UsageQuota] = []
-        for route in ["/usage/grok", "/usage/opencode", "/usage/openrouter", "/usage/deepseek"] {
+        for route in ["/usage/grok", "/usage/opencode", "/usage/openrouter", "/usage/deepseek", "/usage/ollama-cloud"] {
             guard let data = try? await http.send(builder.request(.get, route)),
                 let snapshot = try? BridgeCoding.decoder.decode(BRUsage.self, from: data),
                 !snapshot.gauges.isEmpty || snapshot.error != nil
