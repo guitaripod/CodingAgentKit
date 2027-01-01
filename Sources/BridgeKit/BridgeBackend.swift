@@ -686,57 +686,31 @@ public struct BridgeBackend: CodingAgentBackend {
     public func usageQuota() async throws -> UsageQuota? {
         let data = try await http.send(builder.request(.get, "/usage"))
         let snapshot = try BridgeCoding.decoder.decode(BRUsage.self, from: data)
-        guard !snapshot.gauges.isEmpty || snapshot.error != nil else { return nil }
-        return UsageQuota(
-            providerName: snapshot.providerName,
-            subtitle: snapshot.subtitle,
-            source: snapshot.source,
-            live: snapshot.live,
-            gauges: snapshot.gauges.map {
-                UsageQuota.Gauge(
-                    key: $0.key, label: $0.label, fraction: $0.fraction,
-                    resetsAt: $0.resetsAt, trustedReset: $0.trustedReset,
-                    usedUSD: $0.usedUSD, limitUSD: $0.limitUSD, currency: $0.currency,
-                    startsAt: $0.startsAt,
-                    refused: $0.refused, spentUSD: $0.spentUSD, spentSince: $0.spentSince)
-            },
-            details: snapshot.details.map { UsageQuota.Detail(key: $0.key, value: $0.value) },
-            error: snapshot.error,
-            errorCode: snapshot.errorCode,
-            accountID: snapshot.accountID,
-            schema: snapshot.schema, spentBy: snapshot.spentBy, spend: snapshot.spend)
+        return snapshot.quota
     }
 
-    /// Every other provider this machine holds an account for, one bridge route each. Older
-    /// bridges don't serve these routes; any failure or non-live snapshot reads as absence.
+    private static let additionalUsageRoutes = [
+        "/usage/grok", "/usage/opencode", "/usage/openrouter", "/usage/deepseek", "/usage/ollama-cloud",
+    ]
+
+    /// Every other provider this machine holds an account for, one bridge route each. They are asked
+    /// at the same time, because a provider that does not answer holds its route for as long as the
+    /// bridge waits. Older bridges don't serve these routes; any failure or empty snapshot reads as
+    /// absence.
     public func additionalUsageQuotas() async throws -> [UsageQuota] {
-        var quotas: [UsageQuota] = []
-        for route in ["/usage/grok", "/usage/opencode", "/usage/openrouter", "/usage/deepseek", "/usage/ollama-cloud"] {
-            guard let data = try? await http.send(builder.request(.get, route)),
-                let snapshot = try? BridgeCoding.decoder.decode(BRUsage.self, from: data),
-                !snapshot.gauges.isEmpty || snapshot.error != nil
-            else { continue }
-            quotas.append(
-                UsageQuota(
-                    providerName: snapshot.providerName,
-                    subtitle: snapshot.subtitle,
-                    source: snapshot.source,
-                    live: snapshot.live,
-                    gauges: snapshot.gauges.map {
-                        UsageQuota.Gauge(
-                            key: $0.key, label: $0.label, fraction: $0.fraction,
-                            resetsAt: $0.resetsAt, trustedReset: $0.trustedReset,
-                            usedUSD: $0.usedUSD, limitUSD: $0.limitUSD, currency: $0.currency,
-                            startsAt: $0.startsAt,
-                            refused: $0.refused, spentUSD: $0.spentUSD, spentSince: $0.spentSince)
-                    },
-                    details: snapshot.details.map { UsageQuota.Detail(key: $0.key, value: $0.value) },
-                    error: snapshot.error,
-                    errorCode: snapshot.errorCode,
-                    accountID: snapshot.accountID,
-                    schema: snapshot.schema, spentBy: snapshot.spentBy, spend: snapshot.spend))
+        await withTaskGroup(of: (Int, UsageQuota?).self) { group in
+            for (place, route) in Self.additionalUsageRoutes.enumerated() {
+                group.addTask {
+                    guard let data = try? await http.send(builder.request(.get, route)),
+                        let snapshot = try? BridgeCoding.decoder.decode(BRUsage.self, from: data)
+                    else { return (place, nil) }
+                    return (place, snapshot.quota)
+                }
+            }
+            var quotas: [Int: UsageQuota] = [:]
+            for await (place, quota) in group { quotas[place] = quota }
+            return Self.additionalUsageRoutes.indices.compactMap { quotas[$0] }
         }
-        return quotas
     }
 }
 
@@ -793,6 +767,29 @@ struct BRUsage: Decodable {
     let schema: Int?
     let spentBy: String?
     let spend: [UsageQuota.Spend]?
+
+    /// The quota the apps draw, or nothing when the snapshot neither measures nor explains anything.
+    var quota: UsageQuota? {
+        guard !gauges.isEmpty || error != nil else { return nil }
+        return UsageQuota(
+            providerName: providerName,
+            subtitle: subtitle,
+            source: source,
+            live: live,
+            gauges: gauges.map {
+                UsageQuota.Gauge(
+                    key: $0.key, label: $0.label, fraction: $0.fraction,
+                    resetsAt: $0.resetsAt, trustedReset: $0.trustedReset,
+                    usedUSD: $0.usedUSD, limitUSD: $0.limitUSD, currency: $0.currency,
+                    startsAt: $0.startsAt,
+                    refused: $0.refused, spentUSD: $0.spentUSD, spentSince: $0.spentSince)
+            },
+            details: details.map { UsageQuota.Detail(key: $0.key, value: $0.value) },
+            error: error,
+            errorCode: errorCode,
+            accountID: accountID,
+            schema: schema, spentBy: spentBy, spend: spend)
+    }
 }
 
 enum BridgeCoding {

@@ -1,11 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.130.0
+
+### Changed
+- `BridgeBackend.additionalUsageQuotas` asks every provider's route at the same time and keeps their order. They were asked one after another, and a provider that does not answer held each later one for up to twenty seconds.
+
+## 0.129.0
+
+### Added
+- `BridgeBackend.additionalUsageQuotas` also reads `/usage/ollama-cloud` — the Ollama Cloud session and weekly windows a bridge reports from the key its own machine spends with.
+
+## 0.128.0
 
 ### Added
 - `BridgeBackend.additionalUsageQuotas` also reads `/usage/deepseek` — the DeepSeek prepaid balance a bridge reports from the key its own machine spends with, in the account's own currency.
 - `BRUsage.Gauge` carries `currency`, so a bridge-reported balance need not read as dollars.
-- `BridgeBackend.additionalUsageQuotas` also reads `/usage/ollama-cloud` — the Ollama Cloud session and weekly windows a bridge reports from the key its own machine spends with.
 
 ## 0.127.0
 
