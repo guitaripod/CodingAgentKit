@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.131.0
+
+### Added
+- `PairingCall` in PairingKit: how a computer introduces itself to a phone that waits for one. The port the phone listens on, the one line the computer sends, the phone's answer, and the rules a call is read by: only over a tailnet, never with a password in it, and a caller is believed about its own address alone.
+
 ## 0.130.0
 
 ### Changed
