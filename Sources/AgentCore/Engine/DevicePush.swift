@@ -14,16 +14,20 @@ public struct DevicePushRegistration: Sendable, Codable {
     /// Which installation this is, the same id its Live Activity registrations carry, so a server
     /// applies the device's rules to its cards whether or not it can start them.
     public var deviceID: String?
+    /// The person's own model, which writes what finished work came to in the pushes about it. Nil
+    /// from a device with none, whose pushes quote the answer.
+    public var writer: NoticeWriter?
 
     public init(
         token: String, environment: String, rules: DevicePushRules? = nil,
-        liveActivity: LiveActivityStarter? = nil, deviceID: String? = nil
+        liveActivity: LiveActivityStarter? = nil, deviceID: String? = nil, writer: NoticeWriter? = nil
     ) {
         self.token = token
         self.environment = environment
         self.rules = rules
         self.liveActivity = liveActivity
         self.deviceID = deviceID
+        self.writer = writer
     }
 
     /// What registering actually left the bridge able to do. A bridge can answer `{"ok":true}`

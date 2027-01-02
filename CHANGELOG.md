@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.132.0
+
+### Added
+- `FinishedWork` and `FinishedWorkTeller` in AgentCore: what a stretch of work came to, in a sentence or two written by the model the person runs themselves. It is asked only at an address on their own network, only while its server already holds the model in memory, and for twenty seconds at most.
+- `NoticeWriter`, and `DevicePushRegistration.writer`: a device names that model to its servers, so their pushes about finished work carry the summary.
+- `PrivateAddress` and `SecretFilter`: which addresses are the person's own, and text with what looks like a secret taken out.
+
 ## 0.131.0
 
 ### Added
