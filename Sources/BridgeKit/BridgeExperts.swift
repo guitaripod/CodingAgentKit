@@ -53,7 +53,8 @@ extension BridgeBackend: MachineExperts {
 
     public func draftExpert(session: String?, skill: String?) async throws -> ExpertDraft {
         let body = try BridgeCoding.encoder.encode(BRExpertDraftRequest(session: session, skill: skill))
-        let data = try await http.send(builder.request(.post, "/experts/draft", body: body))
+        let data = try await http.sendLarge(
+            builder.request(.post, "/experts/draft", body: body), timeout: ConnectionPolicy.transcriptTimeout)
         return try BridgeCoding.decoder.decode(ExpertDraft.self, from: data)
     }
 

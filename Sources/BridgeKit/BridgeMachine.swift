@@ -9,6 +9,7 @@ final class BridgeMachineFacts: @unchecked Sendable {
     private var schedules = false
     private var agents = false
     private var experts = false
+    private var horizons = false
     private var terminals = false
     private var agentSessions = false
     private var permissions = false
@@ -20,6 +21,7 @@ final class BridgeMachineFacts: @unchecked Sendable {
     var keepsSchedules: Bool { lock.withLock { schedules } }
     var hostsAgents: Bool { lock.withLock { agents } }
     var keepsExperts: Bool { lock.withLock { experts } }
+    var keepsHorizons: Bool { lock.withLock { horizons } }
     var holdsTerminals: Bool { lock.withLock { terminals } }
     var listsAgentSessions: Bool { lock.withLock { agentSessions } }
     var holdsPermissions: Bool { lock.withLock { permissions } }
@@ -30,8 +32,8 @@ final class BridgeMachineFacts: @unchecked Sendable {
     var isKnown: Bool { lock.withLock { asked } }
 
     func record(
-        schedules: Bool, agents: Bool, experts: Bool, terminals: Bool, agentSessions: Bool,
-        permissions: Bool, claude: Bool
+        schedules: Bool, agents: Bool, experts: Bool, horizons: Bool, terminals: Bool,
+        agentSessions: Bool, permissions: Bool, claude: Bool
     ) {
         lock.withLock {
             self.asked = true
@@ -40,6 +42,7 @@ final class BridgeMachineFacts: @unchecked Sendable {
             self.schedules = schedules
             self.agents = agents
             self.experts = experts
+            self.horizons = horizons
             self.terminals = terminals
             self.agentSessions = agentSessions
         }

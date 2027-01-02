@@ -120,6 +120,8 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
     public var isScheduled: Bool?
     /// The expert this conversation is a task of, by id, on a machine that keeps experts.
     public var expertID: String?
+    /// The horizon this conversation is a round of, by id, on a machine that keeps horizons.
+    public var horizonID: String?
     /// The conversation is one its agent holds itself, found in the agent's own list and wearing
     /// the id the agent gave it, whoever started it and wherever. Nil for one the server made.
     public var isImported: Bool?
@@ -206,6 +208,7 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         lastWords: String? = nil,
         turnOpen: Bool? = nil,
         expertID: String? = nil,
+        horizonID: String? = nil,
         isImported: Bool? = nil,
         pullRequests: [PullRequest]? = nil,
         askedBy: PeerAskedBy? = nil,
@@ -242,6 +245,7 @@ public struct AgentSession: Identifiable, Sendable, Hashable, Codable {
         self.lastWords = lastWords
         self.turnOpen = turnOpen
         self.expertID = expertID
+        self.horizonID = horizonID
         self.isImported = isImported
         self.pullRequests = pullRequests
         self.askedBy = askedBy

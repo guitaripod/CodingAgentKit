@@ -20,6 +20,7 @@ public struct BridgeBackend: CodingAgentBackend {
         value.listsAgentSessions = machineFacts.listsAgentSessions
         value.supportsPermissions = machineFacts.holdsPermissions
         value.supportsExperts = machineFacts.keepsExperts
+        value.supportsHorizons = machineFacts.keepsHorizons
         value.supportsTerminals = machineFacts.holdsTerminals
         value.transcriptCarriesSidecar = detailSupport.isSupported
         value.supportsPeers = peerSupport.isSupported
@@ -161,8 +162,8 @@ public struct BridgeBackend: CodingAgentBackend {
         uploadSupport.record((status.uploads ?? 0) >= 1)
         machineFacts.record(
             schedules: (status.schedules ?? 0) >= 1, agents: (status.agents ?? 0) >= 1,
-            experts: (status.experts ?? 0) >= 1, terminals: (status.terminals ?? 0) >= 1,
-            agentSessions: (status.agentSessions ?? 0) >= 1,
+            experts: (status.experts ?? 0) >= 1, horizons: (status.horizons ?? 0) >= 1,
+            terminals: (status.terminals ?? 0) >= 1, agentSessions: (status.agentSessions ?? 0) >= 1,
             permissions: (status.permissions ?? 0) >= 1, claude: status.claudeInstalled ?? true)
         return ServerHealth(
             healthy: true, version: status.version, access: status.access,
@@ -845,6 +846,8 @@ struct BRSummary: Decodable {
     let scheduled: Bool?
     let lastWords: String?
     let expert: String?
+    /// The horizon this is a round of, from a bridge that keeps them (1.111.0).
+    let horizon: String?
     let imported: Bool?
     /// Each on its own, so one this client cannot read is left out rather than the row.
     let pullRequests: [BRLenient<PullRequest>]?
@@ -877,7 +880,8 @@ struct BRSummary: Decodable {
             pinned: pinned, pinnedAt: pinnedAt, archived: archived, readAt: readAt,
             agentID: agent, agentName: agentName, isScheduled: scheduled,
             lastWords: (lastWords?.isEmpty ?? true) ? nil : lastWords, turnOpen: turnOpen,
-            expertID: (expert?.isEmpty ?? true) ? nil : expert, isImported: imported,
+            expertID: (expert?.isEmpty ?? true) ? nil : expert,
+            horizonID: (horizon?.isEmpty ?? true) ? nil : horizon, isImported: imported,
             pullRequests: pullRequests.map { $0.compactMap(\.value) }.flatMap { $0.isEmpty ? nil : $0 },
             askedBy: askedBy?.value, ranUltracode: ultracode, asks: asks?.value,
             workedIn: workedIn?.value, projectIcon: projectIcon,
@@ -941,6 +945,7 @@ struct BRSession: Decodable {
     let agentName: String?
     let scheduleID: String?
     let expertID: String?
+    let horizonID: String?
     let imported: Bool?
     /// The conversation's chapters, from a bridge that keeps them; each on its own, so one this
     /// client cannot read is left out rather than losing the rest.
@@ -964,7 +969,8 @@ struct BRSession: Decodable {
             model: named.modelID, modelProviderID: named.providerID,
             reasoningEffort: (effort?.isEmpty ?? true) ? nil : effort,
             agentID: agent, agentName: agentName, isScheduled: scheduleID == nil ? nil : true,
-            expertID: (expertID?.isEmpty ?? true) ? nil : expertID, isImported: imported,
+            expertID: (expertID?.isEmpty ?? true) ? nil : expertID,
+            horizonID: (horizonID?.isEmpty ?? true) ? nil : horizonID, isImported: imported,
             askedBy: askedBy?.value, ranUltracode: ultracode)
     }
 }
@@ -1790,6 +1796,8 @@ struct BRStatus: Decodable {
     let permissions: Int?
     /// The version of the experts a machine keeps, absent on a bridge that keeps none.
     let experts: Int?
+    /// The version of the horizons a machine keeps, absent on a bridge that keeps none.
+    let horizons: Int?
     /// The version of the terminals a bridge holds for its clients, absent on a bridge that holds
     /// none.
     let terminals: Int?

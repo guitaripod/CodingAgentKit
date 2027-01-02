@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.133.0
+
+### Added
+- `MachineHorizons`: the goals a tailscode-server works on by itself for weeks (1.111.0). `MachineHorizon` carries the goal, the number the machine reads once a day and its readings, the target and the day it is due, the questions waiting for the person and the latest rounds; the calls make one, draft one from a sentence, try its measure, wake a round, tell it something and answer it. `BridgeBackend` and `MockBackend` keep them, and `BackendCapabilities.supportsHorizons` says whether a server does.
+- `AgentSession.horizonID`: the horizon a conversation is a round of.
+
+### Fixed
+- A master drafted from a conversation or a skill is waited for up to five minutes. The agent that writes it may read for longer than the thirty seconds an ordinary call is given.
+
 ## 0.132.0
 
 ### Added

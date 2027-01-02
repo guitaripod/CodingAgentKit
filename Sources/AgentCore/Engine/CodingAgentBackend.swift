@@ -88,6 +88,9 @@ public struct BackendCapabilities: Sendable, Hashable {
     /// The server keeps experts: standing roles whose tasks start with a brief and end with a
     /// debrief (``MachineExperts``).
     public var supportsExperts: Bool
+    /// The server keeps horizons: goals worked on for weeks by rounds that wake by themselves
+    /// (``MachineHorizons``).
+    public var supportsHorizons: Bool
     /// The server holds shells for its clients (``TerminalHostingBackend``): a terminal on the
     /// machine the agent works on, kept across every client's coming and going.
     public var supportsTerminals: Bool
@@ -168,6 +171,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         supportsMachineAgents: Bool = false,
         listsAgentSessions: Bool = false,
         supportsExperts: Bool = false,
+        supportsHorizons: Bool = false,
         supportsRevert: Bool = false,
         supportsServerQueue: Bool = false,
         supportsQueueEdit: Bool = false,
@@ -214,6 +218,7 @@ public struct BackendCapabilities: Sendable, Hashable {
         self.supportsMachineAgents = supportsMachineAgents
         self.listsAgentSessions = listsAgentSessions
         self.supportsExperts = supportsExperts
+        self.supportsHorizons = supportsHorizons
         self.supportsRevert = supportsRevert
         self.supportsServerQueue = supportsServerQueue
         self.supportsQueueEdit = supportsQueueEdit

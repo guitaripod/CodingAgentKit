@@ -134,6 +134,9 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         var expertJournals: [String: [ExpertJournalEntry]] = [:]
         var expertDebriefs: [String: ExpertDebrief] = [:]
         var expertSkills: [ExpertSkill] = []
+        var machineHorizons: [MachineHorizon]?
+        var horizonNotebooks: [String: String] = [:]
+        var horizonRounds: [String: [HorizonRound]] = [:]
         var shells: [String: MockShell] = [:]
     }
 
@@ -188,6 +191,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
         agentRegistry: [RegistryAgent] = [],
         chapters: [String: [ConversationChapter]] = [:],
         experts: MockExperts? = nil,
+        horizons: MockHorizons? = nil,
         terminals: MockTerminalWorld? = nil,
         serverFiles: [String: Data] = [:],
         modelViews: [String: ModelView] = [:],
@@ -241,7 +245,7 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
                 supportsQuestions: true, supportsCommands: !commands.isEmpty,
                 supportsCompaction: true, supportsCompactionInstructions: true,
                 supportsSchedules: schedules != nil, supportsMachineAgents: machineAgents != nil,
-                supportsExperts: experts != nil, supportsServerQueue: serverQueue,
+                supportsExperts: experts != nil, supportsHorizons: horizons != nil, supportsServerQueue: serverQueue,
                 supportsQueueEdit: serverQueue, supportsQueueEffortEdit: serverQueue,
                 supportsTerminals: terminals != nil, supportsPeers: peers, supportsChatLinks: peers, supportsGuests: peers,
                 supportsLiveEffort: true, supportsUploads: uploads != nil)
@@ -255,6 +259,9 @@ public final class MockBackend: FileBrowsingBackend, GitObservingBackend, WorkOb
             $0.expertJournals = experts?.journals ?? [:]
             $0.expertDebriefs = experts?.debriefs ?? [:]
             $0.expertSkills = experts?.skills ?? []
+            $0.machineHorizons = horizons?.horizons
+            $0.horizonNotebooks = horizons?.notebooks ?? [:]
+            $0.horizonRounds = horizons?.rounds ?? [:]
             $0.modelsFailures = modelsFailures
             $0.sessions =
                 sessions
